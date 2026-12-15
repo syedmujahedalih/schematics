@@ -3,3 +3,7 @@ __pycache__/
 dist/
 /packages/*.zip
 .DS_Store
+node_modules/
+.wrangler/
+.dev.vars*
+.env*

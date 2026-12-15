@@ -1,7 +1,7 @@
 {
   "name": "schematics",
-  "version": "0.1.1",
-  "description": "Turn a system description into an interactive, narrated 3D diagram that works offline.",
+  "version": "0.2.0",
+  "description": "Animate a system diagram and follow a request through it, with an offline HTML export.",
   "author": {
     "name": "Mujahed Syed"
   }

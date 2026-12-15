@@ -1,14 +1,16 @@
 'use strict';
+function mountDiagram(data) {
 const {Scene,Group,OrthographicCamera,Matrix4,Vector3}=THREE;
 const $=s=>document.querySelector(s);
-const data=JSON.parse($('#data').textContent);
+
 const canvas=$('canvas'), ctx=canvas.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 document.title=$('h1').textContent=data.title;
 let W,H,cx,cy,small,unit,ratio,start,raf=0,last=0,time=0,elapsed=0;
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lookX=0,lookY=0,pointerX=0,pointerY=0;
 let step=0,playing=!reduced.matches,tracing=true,selection=-1;
-const visible=true,transition=1;
+let visible=true;
+const transition=1;
 const {sin,abs,min,max} = Math;
 const v=(...p)=>new Vector3(...p);
 const clamp=(n,a,b)=>min(b,max(a,n));
@@ -306,5 +308,19 @@ $('#next').onclick=()=>jump(step+1);
 $('#overview').onclick=()=>select(-1);
 $('#reset').onclick=()=>{targetYaw=targetPitch=pointerX=pointerY=lookX=lookY=0;schedule()};
 document.addEventListener('visibilitychange',schedule);
-new ResizeObserver(resize).observe($('#space'));
+const observer = new ResizeObserver(resize);
+observer.observe($('#space'));
 resize();sync();
+
+return () => {
+  visible = false;
+  cancelAnimationFrame(raf);
+  observer.disconnect();
+  document.removeEventListener('visibilitychange', schedule);
+  $('#labels').replaceChildren();
+  $('#steps').replaceChildren();
+};
+}
+
+const embeddedScene = document.querySelector('#data').textContent;
+if (embeddedScene) mountDiagram(JSON.parse(embeddedScene));
