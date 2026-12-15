@@ -12,11 +12,14 @@ from render import render
 
 def build(out):
     out.mkdir(exist_ok=True, parents=True)
+    manifest = ROOT / "plugin.json"
+    interface = json.loads(manifest.read_text(encoding="utf-8"))["extensions"]["com.openai"]["interface"]
+    icons = sorted({ROOT / interface[field] for field in ("logo", "composerIcon")})
     files = [SKILL / "SKILL.md", SKILL / "scripts/render.py",
              SKILL / "agents/openai.yaml", *sorted((SKILL / "assets").glob("*"))]
     for client in ("chatgpt", "claude"):
         portable = client == "chatgpt"
-        paths = [ROOT / "plugin.json", *files] if portable else files
+        paths = [manifest, *icons, *files] if portable else files
         with ZipFile(out / f"schematics-{client}.zip", "w") as archive:
             for path in paths:
                 name = path.relative_to(ROOT if portable else ROOT / "skills")

@@ -51,6 +51,13 @@ class PluginTests(unittest.TestCase):
                 with ZipFile(out / f"schematics-{client}.zip") as archive:
                     self.assertIsNone(archive.testzip())
                     self.assertEqual("plugin.json" in archive.namelist(), client=="chatgpt")
+                    if client == "chatgpt":
+                        manifest = json.loads(archive.read("plugin.json"))
+                        interface = manifest["extensions"]["com.openai"]["interface"]
+                        self.assertLessEqual(len(interface["shortDescription"]), 30)
+                        for field in ("logo", "composerIcon"):
+                            self.assertIn(interface[field].removeprefix("./"), archive.namelist())
+                        self.assertNotIn("mcp.json", archive.namelist())
                     archive.extractall(dest)
                 root = dest / prefix / "animate-system"
                 self.assertTrue((root / "SKILL.md").is_file())

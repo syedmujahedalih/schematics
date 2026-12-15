@@ -1,4 +1,5 @@
 __pycache__/
 *.pyc
 dist/
+/packages/*.zip
 .DS_Store
