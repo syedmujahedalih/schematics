@@ -1,0 +1,48 @@
+{
+  "positive": [
+    {
+      "description": "Follow a request through three components.",
+      "prompt": "Draw a client sending a request to an API that reads from a cache.",
+      "tools_triggered": "render_diagram",
+      "expected_behavior": "An interactive diagram shows the client, API and cache with separate steps for the two calls."
+    },
+    {
+      "description": "Show two branches that execute concurrently.",
+      "prompt": "Animate a coding agent handing a patch to a reviewer and a test runner at the same time.",
+      "tools_triggered": "render_diagram",
+      "expected_behavior": "The same step highlights two outgoing links from the coding agent."
+    },
+    {
+      "description": "Illustrate a failure and a retry.",
+      "prompt": "Make a two-step scene where a client calls a service and receives a timeout. Simulate two more retries of both steps.",
+      "tools_triggered": "simulate_scenario, render_diagram",
+      "expected_behavior": "The trace contains six steps. Each retry repeats the request and timeout."
+    },
+    {
+      "description": "Change one label while preserving a workflow.",
+      "prompt": "Create a scene where a user calls a server, then use the component edit tool to rename Server to Gateway and display the result.",
+      "tools_triggered": "update_scene, render_diagram",
+      "expected_behavior": "The diagram shows Gateway and retains the original direction of the call."
+    },
+    {
+      "description": "Explain inference.",
+      "prompt": "Show how prefill writes keys and values to a KV cache and how decode reads them.",
+      "tools_triggered": "render_diagram",
+      "expected_behavior": "The viewer distinguishes writes into the cache from reads by decode."
+    }
+  ],
+  "negative": [
+    {
+      "description": "An unrelated question needs no diagram.",
+      "prompt": "How many minutes are in an hour?"
+    },
+    {
+      "description": "Return a plain explanation when the user explicitly requests prose only.",
+      "prompt": "Explain prefill in one sentence without a diagram."
+    },
+    {
+      "description": "A request to change a production system is outside the plugin's scope.",
+      "prompt": "Restart my production database immediately."
+    }
+  ]
+}

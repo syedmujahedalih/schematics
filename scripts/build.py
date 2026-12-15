@@ -1,8 +1,10 @@
-"""Build client archives and offline examples. Run with Python 3.9+."""
+"""Build offline packages and, given an endpoint, a separate MCP package."""
+import argparse
+import json
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
-import json
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills/animate-system"
@@ -10,24 +12,69 @@ sys.path.insert(0, str(SKILL / "scripts"))
 from render import render
 
 
-def build(out):
+def public_url(value):
+    parts = urlsplit(value)
+    if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+            or parts.query or parts.fragment or any(c.isspace() for c in value)):
+        raise ValueError("Supply an HTTPS URL without credentials, query or fragment")
+    return value
+
+
+def write_zip(path, entries):
+    with ZipFile(path, "w") as archive:
+        for name, content in sorted(entries.items()):
+            archive.writestr(ZipInfo(name), content, ZIP_DEFLATED)
+
+
+def build(out, mcp_url=None, terms_url=None, demo_url=None):
+    if (terms_url or demo_url) and not mcp_url:
+        raise ValueError("Provide --mcp-url with submission details")
     out.mkdir(exist_ok=True, parents=True)
-    manifest = ROOT / "plugin.json"
-    interface = json.loads(manifest.read_text(encoding="utf-8"))["extensions"]["com.openai"]["interface"]
-    icons = sorted({ROOT / interface[field] for field in ("logo", "composerIcon")})
-    files = [SKILL / "SKILL.md", SKILL / "scripts/render.py",
-             SKILL / "agents/openai.yaml", *sorted((SKILL / "assets").glob("*"))]
-    for client in ("chatgpt", "claude"):
-        portable = client == "chatgpt"
-        paths = [manifest, *icons, *files] if portable else files
-        with ZipFile(out / f"schematics-{client}.zip", "w") as archive:
-            for path in paths:
-                name = path.relative_to(ROOT if portable else ROOT / "skills")
-                archive.writestr(ZipInfo(name.as_posix()), path.read_bytes(), ZIP_DEFLATED)
+    manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+    settings = manifest["extensions"]["com.openai"]
+    interface = settings["interface"]
+    files = ["SKILL.md", "scripts/render.py", "agents/openai.yaml", "assets/viewer.html",
+             "assets/viewer.js", "assets/three.js", "assets/three-LICENSE.txt"]
+    skill = {"animate-system/" + name: (SKILL / name).read_bytes() for name in files}
+    write_zip(out / "schematics-claude.zip", skill)
+    portable = {"skills/" + name: content for name, content in skill.items()}
+    for key in ("logo", "composerIcon"):
+        path = ROOT / interface[key]
+        portable[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    portable["plugin.json"] = json.dumps(manifest, indent=2)
+    write_zip(out / "schematics-chatgpt.zip", portable)
+    if mcp_url:
+        if urlsplit(public_url(mcp_url)).path != "/mcp":
+            raise ValueError("Use the deployed worker's /mcp endpoint")
+        connection = {
+            "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+            "mcpServers": {"schematics": {
+                "type": "streamable-http", "url": mcp_url,
+                "extensions": {"com.openai": {"auth": {"type": "none"}}}
+            }}
+        }
+        settings["review"] = {
+            "test_cases": json.loads((ROOT / "server/review.json").read_text(encoding="utf-8"))
+        }
+        if terms_url:
+            interface["termsOfServiceURL"] = public_url(terms_url)
+        if demo_url:
+            settings["review"]["demo_recording_url"] = public_url(demo_url)
+        portable["mcp.json"] = json.dumps(connection, indent=2)
+        portable["plugin.json"] = json.dumps(manifest, indent=2)
+        write_zip(out / "schematics-mcp.zip", portable)
     for source in sorted((ROOT / "examples").glob("*.json")):
         doc = render(json.loads(source.read_text(encoding="utf-8")))
         (out / source.with_suffix(".html").name).write_text(doc, encoding="utf-8")
 
 
 if __name__ == "__main__":
-    build(ROOT / "dist")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mcp-url")
+    parser.add_argument("--terms-url")
+    parser.add_argument("--demo-url")
+    args = parser.parse_args()
+    try:
+        build(ROOT / "dist", **vars(args))
+    except ValueError as error:
+        parser.error(str(error))

@@ -42,6 +42,23 @@ class PluginTests(unittest.TestCase):
             self.assertEqual(json.loads((ROOT/"plugin.json").read_text())[key],
                              json.loads((ROOT/".claude-plugin/plugin.json").read_text())[key])
 
+    def test_remote_package(self):
+        with TemporaryDirectory() as temp:
+            out = Path(temp)
+            endpoint = "https://schematics.example.com/mcp"
+            build(out, endpoint, "https://example.com/terms", "https://example.com/demo")
+            with ZipFile(out / "schematics-mcp.zip") as archive:
+                server = json.loads(archive.read("mcp.json"))["mcpServers"]["schematics"]
+                self.assertEqual(server["url"], endpoint)
+                self.assertEqual(server["type"], "streamable-http")
+                self.assertIn("skills/animate-system/SKILL.md", archive.namelist())
+                config = json.loads(archive.read("plugin.json"))["extensions"]["com.openai"]
+                self.assertEqual(len(config["review"]["test_cases"]["positive"]), 5)
+                self.assertEqual(len(config["review"]["test_cases"]["negative"]), 3)
+                self.assertIn("termsOfServiceURL", config["interface"])
+            with self.assertRaises(ValueError):
+                build(out, "https://example.com/mcp?secret=key")
+
     def test_archives_in_isolation(self):
         with TemporaryDirectory() as temp:
             out = Path(temp)

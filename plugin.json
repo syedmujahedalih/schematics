@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "schematics",
-  "version": "0.1.1",
-  "description": "Turn a system description into an interactive, narrated 3D diagram that works offline.",
+  "version": "0.2.0",
+  "description": "Animate a system diagram and follow a request through it, with an offline HTML export.",
   "author": {
     "name": "Mujahed Syed"
   },
@@ -17,7 +17,7 @@
       "interface": {
         "displayName": "Schematics",
         "shortDescription": "Interactive 3D system diagrams",
-        "longDescription": "Follow parallel tasks, retries and inference stages in an interactive isometric diagram. Get an editable scene and a standalone HTML file.",
+        "longDescription": "Trace a request through an interactive 3D diagram. Inspect components, follow parallel tasks and replay retries. Save the diagram as editable JSON or offline HTML in supported clients.",
         "developerName": "Mujahed Syed",
         "category": "Developer Tools",
         "brandColor": "#0D7662",
@@ -37,7 +37,7 @@
         "logo": "./assets/schematics.svg"
       },
       "publication": {
-        "release_notes": "Generate interactive offline 3D diagrams with a narrated timeline, component details, and editable scene JSON."
+        "release_notes": "Added an interactive MCP Apps viewer, component edits and retry playback."
       }
     }
   },
