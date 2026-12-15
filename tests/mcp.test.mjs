@@ -30,6 +30,21 @@ test("MCP session and viewer", async t => {
   const retried = await call("simulate_scenario", { first: 2, last: 3, retries: 2 });
   assert.equal(retried.structuredContent.scene.steps.length, scene.steps.length + 4);
   assert.match(retried.structuredContent.scene.steps[3].text, /^Retry 1/);
+  const full = structuredClone(scene);
+  full.steps[0].text = "x".repeat(220);
+  full.steps[1].text = "y".repeat(208) + "🚀" + "z".repeat(10);
+  const accepted = await call("render_diagram", { scene: full });
+  assert.ok(accepted.structuredContent, "Full-length input should render");
+  const replay = await call("simulate_scenario", {
+    scene: accepted.structuredContent.scene, first: 1, last: 2, retries: 1
+  });
+  assert.ok(replay.structuredContent, "Full-length input should support retries");
+  const steps = replay.structuredContent.scene.steps;
+  assert.deepEqual(steps.slice(0, 2), full.steps.slice(0, 2));
+  assert.equal(steps[2].text, "Retry 1 · " + "x".repeat(209) + "…");
+  assert.equal(steps[3].text, "Retry 1 · " + "y".repeat(208) + "…");
+  assert.ok((await call("render_diagram", replay.structuredContent)).structuredContent);
+
   const invalid = { ...scene, steps: [{ text: "bad", links: [["lead", "unknown"]] }] };
   assert.equal((await call("render_diagram", { scene: invalid })).isError, true);
   assert.equal((await call("simulate_scenario", { first: 4, last: 2, retries: 1 })).isError, true);

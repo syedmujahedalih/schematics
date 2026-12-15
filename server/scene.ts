@@ -11,8 +11,9 @@ const node = z.strictObject({
     "Queue", "Prefill", "Stream", "Evaluate", "Papers", "Web", "Query", "Report"
   ]).optional()
 });
+const MAX_STEP_TEXT = 220;
 const step = z.strictObject({
-  text: text(220),
+  text: text(MAX_STEP_TEXT),
   links: z.array(z.array(id).length(2)).min(1).max(12)
     .describe("Directed [from, to] pairs that run concurrently.")
 });
@@ -76,11 +77,20 @@ export function update({ scene, node, label, detail }: z.infer<typeof edit>): Di
   };
 }
 
+function retryText(original: string, attempt: number): string {
+  const message = `Retry ${attempt} · ${original}`;
+  if (message.length <= MAX_STEP_TEXT) return message;
+
+  // Zod counts UTF-16 code units. Avoid splitting a surrogate pair at the cutoff.
+  const excerpt = message.slice(0, MAX_STEP_TEXT - 1).replace(/[\uD800-\uDBFF]$/, "");
+  return excerpt.trimEnd() + "…";
+}
+
 export function simulate({ scene, first, last, retries }: z.infer<typeof retry>): Diagram {
   if (first > last || last > scene.steps.length) throw new Error("Select a valid inclusive step range.");
   const range = scene.steps.slice(first - 1, last);
   const added = Array.from({ length: retries }, (_, i) =>
-    range.map(step => ({ ...step, text: `Retry ${i + 1} · ${step.text}` }))
+    range.map(step => ({ ...step, text: retryText(step.text, i + 1) }))
   ).flat();
   return diagram.parse({
     ...scene,
