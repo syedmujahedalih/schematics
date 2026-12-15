@@ -1,0 +1,4 @@
+interface:
+  display_name: "Schematics"
+  short_description: "Animate a system and trace a request in 3D"
+  default_prompt: "Use $animate-system to animate how a prompt moves through prefill and decode."

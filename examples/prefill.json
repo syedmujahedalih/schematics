@@ -1,0 +1,134 @@
+{
+  "title": "What does prefill put in the KV cache?",
+  "nodes": [
+    {
+      "id": "cache",
+      "label": "KV cache",
+      "icon": "Prefill",
+      "detail": "Stores attention keys and values by layer and token position. This example assumes a decoder-only transformer without prefix reuse."
+    },
+    {
+      "id": "prompt",
+      "label": "Prompt",
+      "icon": "Plan",
+      "detail": "The request starts with a short piece of text."
+    },
+    {
+      "id": "tokens",
+      "label": "Tokenizer",
+      "icon": "Queue",
+      "detail": "Converts the prompt to token IDs."
+    },
+    {
+      "id": "prefill",
+      "label": "Prefill",
+      "icon": "Build",
+      "detail": "Processes the prompt with causal attention. The final position provides logits for the first generated token."
+    },
+    {
+      "id": "sample",
+      "label": "Sampler",
+      "icon": "Evaluate",
+      "detail": "Selects the next token using the model logits and decoding settings."
+    },
+    {
+      "id": "decode",
+      "label": "Decode",
+      "icon": "Orchestrator",
+      "detail": "Processes the newly selected token, using cached context to predict the next one."
+    },
+    {
+      "id": "stream",
+      "label": "Output",
+      "icon": "Stream",
+      "detail": "Converts generated tokens into text for the reader."
+    }
+  ],
+  "steps": [
+    {
+      "text": "Start with a prompt such as \u201cWhy is prefill called prefill?\u201d",
+      "links": [
+        [
+          "prompt",
+          "tokens"
+        ]
+      ]
+    },
+    {
+      "text": "The model processes the prompt tokens together with a causal mask.",
+      "links": [
+        [
+          "tokens",
+          "prefill"
+        ]
+      ]
+    },
+    {
+      "text": "At each layer, prefill stores the prompt\u2019s attention keys and values. This is the cache it fills.",
+      "links": [
+        [
+          "prefill",
+          "cache"
+        ]
+      ]
+    },
+    {
+      "text": "The last prompt position supplies logits. The sampler selects the first output token.",
+      "links": [
+        [
+          "prefill",
+          "sample"
+        ]
+      ]
+    },
+    {
+      "text": "Send the token to the output stream and feed it into the next model pass.",
+      "links": [
+        [
+          "sample",
+          "stream"
+        ],
+        [
+          "sample",
+          "decode"
+        ]
+      ]
+    },
+    {
+      "text": "At each layer, the new token attends to earlier positions using their cached keys and values.",
+      "links": [
+        [
+          "cache",
+          "decode"
+        ]
+      ]
+    },
+    {
+      "text": "Save the new token\u2019s keys and values for subsequent passes. Reads and writes are shown separately for clarity.",
+      "links": [
+        [
+          "decode",
+          "cache"
+        ]
+      ]
+    },
+    {
+      "text": "Select the next token. This decode cycle repeats until a stopping condition is met.",
+      "links": [
+        [
+          "decode",
+          "sample"
+        ]
+      ]
+    },
+    {
+      "text": "The stream receives the next token. The prompt only needed prefill once.",
+      "links": [
+        [
+          "sample",
+          "stream"
+        ]
+      ]
+    }
+  ]
+}

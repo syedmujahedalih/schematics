@@ -1,0 +1,8 @@
+{
+  "name": "schematics",
+  "version": "0.1.0",
+  "description": "Turn a system description into an interactive, narrated 3D diagram that works offline.",
+  "author": {
+    "name": "Mujahed Syed"
+  }
+}

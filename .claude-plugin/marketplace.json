@@ -1,0 +1,14 @@
+{
+  "description": "Generate interactive system diagrams from a prompt.",
+  "name": "schematics-tools",
+  "owner": {
+    "name": "Mujahed Syed"
+  },
+  "plugins": [
+    {
+      "name": "schematics",
+      "source": "./",
+      "description": "Turn a system description into an interactive, narrated 3D diagram that works offline."
+    }
+  ]
+}

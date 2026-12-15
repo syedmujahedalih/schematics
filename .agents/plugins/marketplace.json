@@ -1,0 +1,9 @@
+{
+  "name": "schematics-tools",
+  "plugins": [{
+    "name": "schematics",
+    "source": {"source":"local","path":"./"},
+    "policy": {"installation":"AVAILABLE","authentication":"ON_INSTALL"},
+    "category":"Developer Tools"
+  }]
+}

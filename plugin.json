@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "schematics",
+  "version": "0.1.0",
+  "description": "Turn a system description into an interactive, narrated 3D diagram that works offline.",
+  "author": {"name":"Mujahed Syed"},
+  "keywords": ["visualization","architecture","threejs","inference"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Schematics",
+        "shortDescription": "Animate a request through a system",
+        "longDescription": "Follow parallel tasks, retries and inference stages in an interactive isometric diagram. Get an editable scene and a standalone HTML file.",
+        "developerName": "Mujahed Syed",
+        "category": "Developer Tools",
+        "brandColor": "#75FFD1",
+        "defaultPrompt": ["Animate a coding agent running tests and retrying a failed build.", "Show me what prefill stores in the KV cache."]
+      }
+    }
+  }
+}

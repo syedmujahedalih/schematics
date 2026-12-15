@@ -1,0 +1,164 @@
+{
+  "title": "One patch, two checks, one retry",
+  "nodes": [
+    {
+      "id": "lead",
+      "label": "Orchestrator",
+      "icon": "Orchestrator",
+      "detail": "Dispatches work and tracks which revision each result belongs to."
+    },
+    {
+      "id": "issue",
+      "label": "Issue",
+      "icon": "Plan",
+      "detail": "A user reports that an empty cart causes a checkout error."
+    },
+    {
+      "id": "worker",
+      "label": "Code agent",
+      "icon": "Build",
+      "detail": "Edits an isolated copy of the checkout service."
+    },
+    {
+      "id": "test",
+      "label": "Test runner",
+      "icon": "Test",
+      "detail": "Exercises checkout with normal and empty carts."
+    },
+    {
+      "id": "review",
+      "label": "Reviewer",
+      "icon": "Review",
+      "detail": "Checks the diff against the acceptance criteria."
+    },
+    {
+      "id": "merge",
+      "label": "Merge queue",
+      "icon": "Queue",
+      "detail": "Accepts a revision only after both checks pass."
+    },
+    {
+      "id": "report",
+      "label": "Report",
+      "icon": "Report",
+      "detail": "Records the change and the evidence for it."
+    }
+  ],
+  "steps": [
+    {
+      "text": "The task is to handle an empty cart without crashing checkout.",
+      "links": [
+        [
+          "issue",
+          "lead"
+        ]
+      ]
+    },
+    {
+      "text": "The orchestrator assigns the fix to a coding agent.",
+      "links": [
+        [
+          "lead",
+          "worker"
+        ]
+      ]
+    },
+    {
+      "text": "The agent submits its first patch.",
+      "links": [
+        [
+          "worker",
+          "lead"
+        ]
+      ]
+    },
+    {
+      "text": "The test runner and reviewer check the same revision in parallel.",
+      "links": [
+        [
+          "lead",
+          "test"
+        ],
+        [
+          "lead",
+          "review"
+        ]
+      ]
+    },
+    {
+      "text": "Review passes, but a regression test catches a missing return value.",
+      "links": [
+        [
+          "test",
+          "lead"
+        ],
+        [
+          "review",
+          "lead"
+        ]
+      ]
+    },
+    {
+      "text": "The orchestrator sends the failing example back for a second attempt.",
+      "links": [
+        [
+          "lead",
+          "worker"
+        ]
+      ]
+    },
+    {
+      "text": "The agent returns an updated patch with a regression test.",
+      "links": [
+        [
+          "worker",
+          "lead"
+        ]
+      ]
+    },
+    {
+      "text": "Both checks run again on the new revision.",
+      "links": [
+        [
+          "lead",
+          "test"
+        ],
+        [
+          "lead",
+          "review"
+        ]
+      ]
+    },
+    {
+      "text": "Both checks pass for the same revision.",
+      "links": [
+        [
+          "test",
+          "lead"
+        ],
+        [
+          "review",
+          "lead"
+        ]
+      ]
+    },
+    {
+      "text": "The orchestrator queues the approved patch.",
+      "links": [
+        [
+          "lead",
+          "merge"
+        ]
+      ]
+    },
+    {
+      "text": "The queue records the accepted revision and its checks.",
+      "links": [
+        [
+          "merge",
+          "report"
+        ]
+      ]
+    }
+  ]
+}
