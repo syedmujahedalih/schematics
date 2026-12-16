@@ -13,6 +13,7 @@ Schematics turns a system description into an animated technical diagram. Rotate
 - **LLM inference.** Trace a request through disaggregated prefill and decode, including the KV cache handoff and continuous batching.
 - **Agent orchestration.** Show a coding agent sending a patch to a reviewer and a test runner in parallel, then retrying a failed test.
 - **Distributed systems.** Follow a request through an API, cache and data store, or show how services respond to a timeout.
+- **Layered internals.** Watch a model's KV cache fill layer by layer, or segments move down a network stack and get resent after a loss. Any stack of layers over a row of items works the same way.
 
 ## Availability
 

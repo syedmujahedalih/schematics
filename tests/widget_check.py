@@ -46,7 +46,7 @@ with sync_playwright() as playwright:
     widget = page.frame_locator("iframe")
     widget.locator('html[data-theme="light"]').wait_for()
     assert widget.locator("body").evaluate("body => getComputedStyle(body).backgroundColor") == "rgb(241, 246, 245)"
-    for name in ["agents", "prefill"]:
+    for name in ["agents", "prefill", "kv-cache"]:
         scene = json.loads((ROOT / f"examples/{name}.json").read_text())
         scene["title"] += " </script> $&"
         page.evaluate("scene => show(scene)", scene)

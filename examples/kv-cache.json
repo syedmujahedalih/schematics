@@ -1,0 +1,744 @@
+{
+  "title": "Prefill, decode and the KV cache, layer by layer",
+  "layout": "stack",
+  "stack": {
+    "layers": [
+      "Layer 1",
+      "Layer 2",
+      "Layer 3",
+      "Layer 4"
+    ],
+    "columns": 20,
+    "group": 4,
+    "groupLabel": "page",
+    "lanes": [
+      "K",
+      "V"
+    ],
+    "states": [
+      {
+        "id": "cached",
+        "label": "Reused from the prefix cache",
+        "color": "amber"
+      },
+      {
+        "id": "computed",
+        "label": "Computed for this request",
+        "color": "teal"
+      },
+      {
+        "id": "prompt",
+        "label": "Prompt token",
+        "color": "blue"
+      },
+      {
+        "id": "generated",
+        "label": "Generated token",
+        "color": "violet"
+      },
+      {
+        "id": "other",
+        "label": "Held by another request",
+        "color": "slate"
+      },
+      {
+        "id": "kept",
+        "label": "Free, contents still cached",
+        "color": "amber",
+        "outline": true
+      }
+    ],
+    "slots": 18,
+    "start": [
+      {
+        "slots": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          7,
+          8,
+          9,
+          10,
+          12,
+          13,
+          15,
+          16,
+          17
+        ],
+        "state": "other"
+      },
+      {
+        "slots": [
+          3,
+          11
+        ],
+        "state": "kept"
+      }
+    ],
+    "transcript": "output"
+  },
+  "nodes": [
+    {
+      "id": "prompt",
+      "label": "Prompt",
+      "kind": "note",
+      "place": "left",
+      "detail": "A system prompt this server has served before, “You are a helpful assistant. Be brief.”, then a new question: “Why is the sky blue?”"
+    },
+    {
+      "id": "tokenizer",
+      "label": "Tokenizer",
+      "icon": "Queue",
+      "place": "left",
+      "detail": "Splits the text into token IDs, one per position. The chips on the floor are the positions, in the same columns as the cache above them."
+    },
+    {
+      "id": "prefix",
+      "label": "Prefix cache",
+      "icon": "Query",
+      "place": "left",
+      "detail": "Hashes the tokens in whole pages of 4, each hash chained to the one before. A matching hash points at a block that already holds that page's keys and values."
+    },
+    {
+      "id": "scheduler",
+      "label": "Scheduler",
+      "icon": "Orchestrator",
+      "place": "left",
+      "detail": "Picks which requests run in each pass, allocates blocks and keeps each block table. With no free block left, it preempts a request and recomputes it later."
+    },
+    {
+      "id": "embed",
+      "label": "Embedding",
+      "icon": "Prefill",
+      "place": "front",
+      "detail": "Looks up a vector for each token ID. Each vector then rises through the layers in its own column."
+    },
+    {
+      "id": "table",
+      "label": "Block table",
+      "kind": "table",
+      "header": [
+        "page",
+        "block"
+      ],
+      "place": "front",
+      "detail": "This request's map from pages of positions to physical blocks. The blocks don't need to be next to each other, which is what makes the cache paged."
+    },
+    {
+      "id": "layers",
+      "label": "Layers",
+      "icon": "Build",
+      "place": "stack",
+      "detail": "Four layers drawn; real models have dozens. Each one projects every position into a query, key and value, attends over the cache, then runs its MLP."
+    },
+    {
+      "id": "kv",
+      "label": "KV cache",
+      "icon": "Prefill",
+      "place": "cells",
+      "detail": "One strip per layer, one column per token position. The back cell holds the key, the front cell the value. Amber cells came from the prefix cache, teal ones were computed for this request."
+    },
+    {
+      "id": "pool",
+      "label": "Block pool",
+      "place": "pool",
+      "detail": "All of the GPU's cache blocks, shared by every request. Block 6 means slot 6 in every layer's cache. Grey blocks belong to other requests."
+    },
+    {
+      "id": "sampler",
+      "label": "Sampler",
+      "icon": "Evaluate",
+      "place": "right",
+      "detail": "Turns one position's logits into a token, using the request's temperature and other decoding settings."
+    },
+    {
+      "id": "output",
+      "label": "Output",
+      "icon": "Stream",
+      "place": "right",
+      "detail": "Streams the reply to the reader as tokens arrive."
+    }
+  ],
+  "steps": [
+    {
+      "phase": "Request",
+      "text": "A request arrives: a system prompt this server has seen before, then a new question, “Why is the sky blue?”",
+      "links": [
+        [
+          "prompt",
+          "tokenizer"
+        ]
+      ]
+    },
+    {
+      "phase": "Request",
+      "text": "The tokenizer turns the text into 14 tokens, one per position. The prefix cache hashes them in pages of 4.",
+      "links": [
+        [
+          "tokenizer",
+          "prefix"
+        ]
+      ],
+      "paint": [
+        {
+          "base": [
+            0,
+            7
+          ],
+          "state": "cached"
+        },
+        {
+          "base": [
+            8,
+            13
+          ],
+          "state": "prompt"
+        }
+      ]
+    },
+    {
+      "phase": "Prefix hit",
+      "text": "Pages 0 and 1, the system prompt, match an earlier request. Their keys and values are already in every layer, so positions 0 to 7 skip prefill.",
+      "links": [
+        [
+          "prefix",
+          "pool"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            0,
+            7
+          ],
+          "state": "cached"
+        },
+        {
+          "slots": [
+            3,
+            11
+          ],
+          "state": "cached",
+          "tags": [
+            "p0",
+            "p1"
+          ]
+        }
+      ],
+      "rows": {
+        "table": [
+          [
+            "0",
+            "3"
+          ],
+          [
+            "1",
+            "11"
+          ]
+        ]
+      }
+    },
+    {
+      "phase": "Schedule",
+      "text": "The scheduler admits the request and allocates two free blocks for positions 8 to 13. The block table records where each page lives.",
+      "links": [
+        [
+          "prefix",
+          "scheduler"
+        ],
+        [
+          "scheduler",
+          "table"
+        ],
+        [
+          "table",
+          "pool"
+        ]
+      ],
+      "paint": [
+        {
+          "slots": [
+            6,
+            14
+          ],
+          "state": "computed",
+          "tags": [
+            "p2",
+            "p3"
+          ]
+        }
+      ],
+      "rows": {
+        "table": [
+          [
+            "0",
+            "3"
+          ],
+          [
+            "1",
+            "11"
+          ],
+          [
+            "2",
+            "6"
+          ],
+          [
+            "3",
+            "14"
+          ]
+        ]
+      }
+    },
+    {
+      "phase": "Prefill",
+      "text": "Prefill starts. The 6 uncached tokens are looked up in the embedding table and enter layer 1 together, one vector per position.",
+      "links": [
+        [
+          "embed",
+          "layers"
+        ]
+      ],
+      "enter": [
+        8,
+        13
+      ]
+    },
+    {
+      "phase": "Prefill",
+      "text": "Layer by layer, each position is projected into a query, a key and a value. The keys and values are written into that layer's cache.",
+      "links": [
+        [
+          "layers",
+          "kv"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            8,
+            13
+          ],
+          "state": "computed"
+        }
+      ],
+      "fill": "up"
+    },
+    {
+      "phase": "Prefill",
+      "text": "Each new query attends to the cached prefix and to the prompt tokens before it. A causal mask hides later positions.",
+      "links": [
+        [
+          "kv",
+          "layers"
+        ]
+      ],
+      "pulse": [
+        0,
+        13
+      ],
+      "focus": [
+        8,
+        13
+      ]
+    },
+    {
+      "phase": "Prefill",
+      "text": "After the last layer, only position 13's output is needed. The LM head turns it into a score for every token in the vocabulary.",
+      "links": [
+        [
+          "layers",
+          "sampler"
+        ]
+      ],
+      "exit": 13
+    },
+    {
+      "phase": "First token",
+      "text": "The sampler picks the first token, “Sunlight”, and streams it. This moment is the time to first token.",
+      "links": [
+        [
+          "sampler",
+          "output"
+        ]
+      ],
+      "say": "Sunlight",
+      "paint": [
+        {
+          "base": [
+            14,
+            14
+          ],
+          "state": "generated"
+        }
+      ]
+    },
+    {
+      "phase": "Handoff",
+      "text": "Handoff: the request moves from the prefill batch to the decode batch. Its block table moves with it, so no keys or values are copied.",
+      "links": [
+        [
+          "scheduler",
+          "table"
+        ]
+      ]
+    },
+    {
+      "phase": "Decode",
+      "text": "Decode feeds “Sunlight” back in as position 14. One column rises through the stack, and each layer appends one key and one value.",
+      "links": [
+        [
+          "sampler",
+          "embed"
+        ],
+        [
+          "embed",
+          "layers"
+        ],
+        [
+          "layers",
+          "kv"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            14,
+            14
+          ],
+          "state": "computed"
+        }
+      ],
+      "fill": "up"
+    },
+    {
+      "phase": "Decode",
+      "text": "Position 14's query reads all 15 keys and values in every layer. Decode reads the whole cache for each token, so memory speed sets its pace.",
+      "links": [
+        [
+          "kv",
+          "layers"
+        ]
+      ],
+      "pulse": [
+        0,
+        14
+      ],
+      "focus": [
+        14,
+        14
+      ]
+    },
+    {
+      "phase": "Decode",
+      "text": "The sampler picks “scatters”. That's the decode loop: one token in, one cache column added, one token out.",
+      "links": [
+        [
+          "layers",
+          "sampler"
+        ],
+        [
+          "sampler",
+          "output"
+        ]
+      ],
+      "exit": 14,
+      "say": "scatters",
+      "paint": [
+        {
+          "base": [
+            15,
+            15
+          ],
+          "state": "generated"
+        }
+      ]
+    },
+    {
+      "phase": "Decode",
+      "text": "Position 15 fills page 3, so it gets a hash and can serve later prefix hits. The sampler picks “off”.",
+      "links": [
+        [
+          "sampler",
+          "embed"
+        ],
+        [
+          "layers",
+          "kv"
+        ],
+        [
+          "layers",
+          "sampler"
+        ],
+        [
+          "sampler",
+          "output"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            15,
+            15
+          ],
+          "state": "computed"
+        },
+        {
+          "base": [
+            16,
+            16
+          ],
+          "state": "generated"
+        }
+      ],
+      "fill": "up",
+      "exit": 15,
+      "say": "off"
+    },
+    {
+      "phase": "Preempted",
+      "text": "Position 16 needs a fifth page, but other requests hold every free block. The scheduler preempts this request and releases its blocks.",
+      "links": [
+        [
+          "sampler",
+          "embed"
+        ],
+        [
+          "scheduler",
+          "table"
+        ],
+        [
+          "table",
+          "pool",
+          "blocked"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            0,
+            15
+          ],
+          "state": "kept"
+        },
+        {
+          "slots": [
+            3,
+            11,
+            6,
+            14
+          ],
+          "state": "kept"
+        }
+      ],
+      "rows": {
+        "table": []
+      }
+    },
+    {
+      "phase": "Waiting",
+      "text": "Blocks free up and the request is rescheduled with its prompt plus 3 generated tokens. Meanwhile another request took the block that held page 3.",
+      "links": [
+        [
+          "scheduler",
+          "prefix"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            12,
+            15
+          ],
+          "state": "clear"
+        },
+        {
+          "slots": [
+            14
+          ],
+          "state": "other"
+        },
+        {
+          "slots": [
+            1,
+            16
+          ],
+          "state": "clear"
+        }
+      ]
+    },
+    {
+      "phase": "Retry · Prefix hit",
+      "text": "The prefix cache still holds pages 0 to 2, so positions 0 to 11 are reused. Page 3 and the new page 4 get fresh blocks.",
+      "links": [
+        [
+          "prefix",
+          "pool"
+        ],
+        [
+          "scheduler",
+          "table"
+        ],
+        [
+          "table",
+          "pool"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            0,
+            11
+          ],
+          "state": "cached"
+        },
+        {
+          "slots": [
+            3,
+            11,
+            6
+          ],
+          "state": "cached",
+          "tags": [
+            "p0",
+            "p1",
+            "p2"
+          ]
+        },
+        {
+          "slots": [
+            1,
+            16
+          ],
+          "state": "computed",
+          "tags": [
+            "p3",
+            "p4"
+          ]
+        }
+      ],
+      "rows": {
+        "table": [
+          [
+            "0",
+            "3"
+          ],
+          [
+            "1",
+            "11"
+          ],
+          [
+            "2",
+            "6"
+          ],
+          [
+            "3",
+            "1"
+          ],
+          [
+            "4",
+            "16"
+          ]
+        ]
+      }
+    },
+    {
+      "phase": "Retry · Prefill",
+      "text": "A short prefill recomputes positions 12 to 16 in every layer and writes their keys and values back.",
+      "links": [
+        [
+          "embed",
+          "layers"
+        ],
+        [
+          "layers",
+          "kv"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            12,
+            16
+          ],
+          "state": "computed"
+        }
+      ],
+      "fill": "up"
+    },
+    {
+      "phase": "Retry · Decode",
+      "text": "Position 16's output gives the next token, “air”. Decode resumes, and the reader only sees a short pause.",
+      "links": [
+        [
+          "layers",
+          "sampler"
+        ],
+        [
+          "sampler",
+          "output"
+        ]
+      ],
+      "exit": 16,
+      "say": "air",
+      "paint": [
+        {
+          "base": [
+            17,
+            17
+          ],
+          "state": "generated"
+        }
+      ]
+    },
+    {
+      "phase": "Done",
+      "text": "Decode runs until an end token or the length limit. Then the blocks are freed, and the full ones stay cached for the next request with this prefix.",
+      "links": [
+        [
+          "scheduler",
+          "table"
+        ],
+        [
+          "table",
+          "pool"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            0,
+            15
+          ],
+          "state": "kept"
+        },
+        {
+          "cells": [
+            16,
+            16
+          ],
+          "state": "clear"
+        },
+        {
+          "slots": [
+            3,
+            11,
+            6,
+            1
+          ],
+          "state": "kept"
+        },
+        {
+          "slots": [
+            16
+          ],
+          "state": "clear"
+        }
+      ],
+      "rows": {
+        "table": []
+      }
+    }
+  ]
+}

@@ -30,6 +30,53 @@ class PluginTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize(self.scene)
 
+    def test_hub_output_unchanged(self):
+        data = normalize(self.scene)
+        self.assertEqual(set(data), {"title", "nodes", "edges", "steps"})
+        self.assertTrue(all(set(step) == {"text", "active"} for step in data["steps"]))
+
+    def test_stack_examples(self):
+        for name in ("kv-cache", "network"):
+            scene = json.loads((ROOT / f"examples/{name}.json").read_text(encoding="utf-8"))
+            data = normalize(scene)
+            self.assertEqual(data["layout"], "stack")
+            self.assertEqual(len(data["stack"]["states"]), len(scene["stack"]["states"]))
+            self.assertTrue(any(step["blocked"] for step in data["steps"]) or name == "network")
+            for step in data["steps"]:
+                for key in step["rows"]:
+                    self.assertEqual(data["nodes"][int(key)]["kind"], "table")
+        kv = normalize(json.loads((ROOT / "examples/kv-cache.json").read_text(encoding="utf-8")))
+        self.assertEqual(kv["stack"]["lanes"], ["K", "V"])
+        self.assertEqual(kv["stack"]["group"], 4)
+
+    def test_stack_invalid(self):
+        base = json.loads((ROOT / "examples/network.json").read_text(encoding="utf-8"))
+        def edit(change):
+            scene = json.loads(json.dumps(base))
+            change(scene)
+            return scene
+        cases = [
+            lambda s: s["steps"][0]["paint"][0].update(state="unknown"),
+            lambda s: s["steps"][0]["paint"][0].update(base=[0, 1]),
+            lambda s: s["steps"][0]["paint"][0].update(cells=[0, 10]),
+            lambda s: s["steps"][0]["paint"][0].update(layers=[1, 5]),
+            lambda s: s["nodes"][0].update(layer=1),
+            lambda s: s["nodes"][5].update(place="stack"),
+            lambda s: s["nodes"][1].update(layer=3),
+            lambda s: s["nodes"].extend([dict(id=f"x{i}", label="X", detail="X", place="front") for i in range(2)]),
+            lambda s: s["stack"].pop("transcript"),
+            lambda s: s["steps"][0].update(rows={"app": [["a"]]}),
+            lambda s: s["steps"][0]["links"][0].append("stuck"),
+            lambda s: s["stack"].pop("slots"),
+            lambda s: s["stack"]["states"].append(dict(id="clear", label="Clear", color="blue")),
+            lambda s: s["steps"][0].update(exit=10),
+            lambda s: s["stack"].update(groupLabel="page"),
+            lambda s: s.update(layout="grid"),
+        ]
+        for index, change in enumerate(cases):
+            with self.subTest(case=index), self.assertRaises(ValueError):
+                normalize(edit(change))
+
     def test_untrusted_text(self):
         self.scene["title"] = "</script><script>alert(1)</script>@@APP@@"
         html = render(self.scene)
