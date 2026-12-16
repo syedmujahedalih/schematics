@@ -38,7 +38,7 @@ class PluginTests(unittest.TestCase):
         self.assertIn("@@APP@@", html)
 
     def test_versions(self):
-        for key in ["name", "version", "description"]:
+        for key in ["name", "version", "description", "license"]:
             self.assertEqual(json.loads((ROOT/"plugin.json").read_text())[key],
                              json.loads((ROOT/".claude-plugin/plugin.json").read_text())[key])
 
@@ -52,7 +52,12 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(server["url"], endpoint)
                 self.assertEqual(server["type"], "streamable-http")
                 self.assertIn("skills/animate-system/SKILL.md", archive.namelist())
-                config = json.loads(archive.read("plugin.json"))["extensions"]["com.openai"]
+                self.assertIn("skills/animate-system/assets/three-LICENSE.txt", archive.namelist())
+                for notice in ("LICENSE", "NOTICE"):
+                    self.assertEqual(archive.read(notice), (ROOT / notice).read_bytes())
+                manifest = json.loads(archive.read("plugin.json"))
+                self.assertEqual(manifest["license"], "MIT")
+                config = manifest["extensions"]["com.openai"]
                 self.assertEqual(len(config["review"]["test_cases"]["positive"]), 5)
                 self.assertEqual(len(config["review"]["test_cases"]["negative"]), 3)
                 self.assertIn("termsOfServiceURL", config["interface"])
@@ -67,6 +72,10 @@ class PluginTests(unittest.TestCase):
                 dest = out / client
                 with ZipFile(out / f"schematics-{client}.zip") as archive:
                     self.assertIsNone(archive.testzip())
+                    notice_prefix = "animate-system/" if client == "claude" else ""
+                    for notice in ("LICENSE", "NOTICE"):
+                        self.assertEqual(archive.read(notice_prefix + notice), (ROOT / notice).read_bytes())
+                    self.assertIn(prefix + "animate-system/assets/three-LICENSE.txt", archive.namelist())
                     self.assertEqual("plugin.json" in archive.namelist(), client=="chatgpt")
                     if client == "chatgpt":
                         manifest = json.loads(archive.read("plugin.json"))

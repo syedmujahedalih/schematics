@@ -34,3 +34,7 @@ Supported hosts can save the diagram as editable JSON or standalone HTML that op
 ## Contributing
 
 See the [contributor guide](CONTRIBUTING.md) for local development, test examples, Cloudflare deployment and directory release packaging.
+
+## License
+
+The original Schematics code, skill, and documentation use the [MIT License](LICENSE). The Schematics logo and reviewer walkthrough are reserved. Third-party code retains the licenses described in the [license notice](NOTICE).

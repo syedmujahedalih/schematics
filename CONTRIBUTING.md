@@ -101,6 +101,6 @@ Check the scanned tools and run the [five positive and three negative review cas
 
 ## Renderer
 
-The scene uses a Three.js r180 orthographic camera, scene graph and matrix transforms with Canvas 2D drawing. The bundled Three.js subset retains its [MIT license](skills/animate-system/assets/three-LICENSE.txt). To regenerate it, export Vector3, Matrix4, Scene, Group and OrthographicCamera from three@0.180.0/build/three.core.min.js in a local entry module and bundle using esbuild 0.25.12 with `--bundle --minify --format=iife --global-name=THREE`. No project-wide open-source license has been selected.
+The scene uses a Three.js r180 orthographic camera, scene graph and matrix transforms with Canvas 2D drawing. The bundled Three.js subset retains its [MIT license](skills/animate-system/assets/three-LICENSE.txt). To regenerate it, export Vector3, Matrix4, Scene, Group and OrthographicCamera from three@0.180.0/build/three.core.min.js in a local entry module and bundle using esbuild 0.25.12 with `--bundle --minify --format=iife --global-name=THREE`.
 
 For optional browser tests, install the Python Playwright package and Chromium, build the examples, then run `python3 tests/browser_check.py` and `python3 tests/widget_check.py` after `npm run build`. Set `CHROMIUM_PATH` to use an existing Chromium executable.

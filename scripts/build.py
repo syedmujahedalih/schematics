@@ -36,8 +36,11 @@ def build(out, mcp_url=None, terms_url=None, demo_url=None):
     files = ["SKILL.md", "scripts/render.py", "agents/openai.yaml", "assets/viewer.html",
              "assets/viewer.js", "assets/three.js", "assets/three-LICENSE.txt"]
     skill = {"animate-system/" + name: (SKILL / name).read_bytes() for name in files}
-    write_zip(out / "schematics-claude.zip", skill)
+    notices = {name: (ROOT / name).read_bytes() for name in ("LICENSE", "NOTICE")}
+    claude_notices = {"animate-system/" + name: content for name, content in notices.items()}
+    write_zip(out / "schematics-claude.zip", skill | claude_notices)
     portable = {"skills/" + name: content for name, content in skill.items()}
+    portable.update(notices)
     for key in ("logo", "composerIcon"):
         path = ROOT / interface[key]
         portable[path.relative_to(ROOT).as_posix()] = path.read_bytes()
