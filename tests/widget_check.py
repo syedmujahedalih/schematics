@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from browser_check import check_canvas_redraw, snapshot_canvas
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = """
@@ -19,7 +20,7 @@ window.onmessage = ({data,source}) => {
   if (data.method === 'ui/initialize') {
     send({id:data.id,result:{protocolVersion:data.params.protocolVersion,
       hostInfo:{name:'test',version:'1'},hostCapabilities:{downloadFile:{}},
-      hostContext:{theme:'dark'}}});
+      hostContext:{theme:'light'}}});
   } else if (data.method === 'ui/notifications/initialized') {
     ready = true;
   } else if (data.method === 'ui/download-file') {
@@ -33,7 +34,7 @@ window.onmessage = ({data,source}) => {
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
-    page = browser.new_page(reduced_motion="reduce")
+    page = browser.new_page(reduced_motion="reduce", color_scheme="dark")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: print(msg.text[:300]) if msg.type == "error" else None)
@@ -43,6 +44,8 @@ with sync_playwright() as playwright:
                   (ROOT / "dist/widget.html").read_text())
     page.wait_for_function("ready")
     widget = page.frame_locator("iframe")
+    widget.locator('html[data-theme="light"]').wait_for()
+    assert widget.locator("body").evaluate("body => getComputedStyle(body).backgroundColor") == "rgb(241, 246, 245)"
     for name in ["agents", "prefill"]:
         scene = json.loads((ROOT / f"examples/{name}.json").read_text())
         scene["title"] += " </script> $&"
@@ -51,6 +54,12 @@ with sync_playwright() as playwright:
         assert widget.locator(".node").count() == len(scene["nodes"])
         widget.locator("#next").click()
         assert "2 /" in widget.locator("#status").inner_text()
+    before_theme = snapshot_canvas(widget.locator("canvas"))
+    page.evaluate("send({method:'ui/notifications/host-context-changed',params:{theme:'dark'}})")
+    widget.locator('html[data-theme="dark"]').wait_for()
+    check_canvas_redraw(widget.locator("canvas"), before_theme)
+    assert "2 /" in widget.locator("#status").inner_text()
+    assert widget.locator("#play").inner_text() == "Play"
     for fmt in ["JSON", "HTML"]:
         widget.get_by_text("Save " + fmt).click()
     page.wait_for_function("Object.keys(downloads).length === 2")
@@ -59,6 +68,9 @@ with sync_playwright() as playwright:
     page.set_content(offline)
     assert page.locator("h1").text_content() == scene["title"]
     assert page.locator(".node").count() == len(scene["nodes"])
+    assert page.locator("body").evaluate("body => getComputedStyle(body).backgroundColor") == "rgb(9, 17, 22)"
+    page.emulate_media(color_scheme="light")
+    assert page.locator("body").evaluate("body => getComputedStyle(body).backgroundColor") == "rgb(241, 246, 245)"
     assert not errors, errors
-    print("Widget initialization, scene replacement, playback and both exports passed")
+    print("Widget initialization, host theme changes, scene replacement, playback and both exports passed")
     browser.close()
