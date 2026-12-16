@@ -5,6 +5,8 @@ const $=s=>document.querySelector(s);
 
 const canvas=$('canvas'), ctx=canvas.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const prefersLight=matchMedia('(prefers-color-scheme: light)');
+const root=document.documentElement;
 document.title=$('h1').textContent=data.title;
 let W,H,cx,cy,small,unit,ratio,start,raf=0,last=0,time=0,elapsed=0;
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lookX=0,lookY=0,pointerX=0,pointerY=0;
@@ -34,7 +36,48 @@ const nodes=data.nodes.map((item,i)=>{
 });
 // The orthographic scene is projected into CSS pixels so circuit traces and
 // typography stay crisp on high DPI screens. Y is the height above the PCB.
-const mint='#6affce', ice='#9fcaff', ink='#101c23';
+const palettes={
+ dark:{
+  grid:['#364f5b93','#28445361','#24384300'], dot:'#9cd4df',
+  trace:'#6affce', secondaryTrace:'#9fcaff', packet:'#eefffb', ground:'#101c23',
+  baseplate:['#293640','#72919e','#20303b','#0e171e'],
+  substrate:['#233341','#1b252e','#101920'],
+  active:{
+   shadow:'#38f8c87d', fins:['#116358','#7affe8','#1fba9b','#147061'],
+   cap:['#a2ffe2','#32c3a4'], inner:['#245a57','#133c36'],
+   casing:['#9bffe6','#285c58','#183c38'], outline:'#1266558a', pin:'#217966', icon:'#075044'
+  },
+  inactive:{
+   shadow:'#609cd84d', fins:['#263f59','#8fc3ed','#40617e','#28445d'],
+   cap:['#536d83','#162a3e'], inner:['#202f3d','#162a3e'],
+   casing:['#95b2c9','#394b61','#142738'], outline:'#abcfe766', pin:'#b2cad9', icon:'#e3f5ff'
+  }
+ },
+ light:{
+  grid:['#6c98a281','#8fadb451','#a3bdc500'], dot:'#789ca3',
+  trace:'#006b57', secondaryTrace:'#325e9e', packet:'#084639', ground:'#cadde0',
+  baseplate:['#a8c4ca','#577d89','#8aaab3','#6c929f'],
+  substrate:['#bad1d7','#95b2ba','#7298a4'],
+  active:{
+   shadow:'#34786b3b', fins:['#7cb9ac','#348879','#64ac9e','#518f84'],
+   cap:['#dcf8ed','#82cabb'], inner:['#b0ddd3','#7cb8ad'],
+   casing:['#3a8b7d','#7eafa3','#548f84'], outline:'#1266558a', pin:'#217966', icon:'#075044'
+  },
+  inactive:{
+   shadow:'#375a7d32', fins:['#a0b6c9','#728fa8','#9aafc2','#7d99af'],
+   cap:['#dce8f4','#a4bcd3'], inner:['#bbccdc','#9eb4c8'],
+   casing:['#6b8ca5','#a0b6c5','#7b9aaa'], outline:'#577f9c83', pin:'#4e738e', icon:'#1c3d59'
+  }
+ }
+};
+const readPalette=()=>palettes[root.dataset.theme ?? (prefersLight.matches?'light':'dark')];
+let palette=readPalette();
+function updatePalette(){
+ const next=readPalette();
+ if(next===palette)return;
+ palette=next;
+ schedule();
+}
 const symbols={
  Orchestrator:'M-20 -9L0 -19 20 -9 0 1Z M-20 0L0 10 20 0 M-20 9L0 19 20 9',
  Plan:'M-12 -14H11V14H-12Z M-6 -7H6 M-6 0H6 M-6 7H1',
@@ -74,26 +117,29 @@ function poly(points,fill,edge,width=1){
 function base(){
  // Fade the construction grid into the page.
  const grad=ctx.createRadialGradient(cx,cy,0,cx,cy,unit*367);
- grad.addColorStop(0,'#364f5b93');grad.addColorStop(.7,'#28445361');grad.addColorStop(1,'#24384300');
+ grad.addColorStop(0,palette.grid[0]);grad.addColorStop(.7,palette.grid[1]);grad.addColorStop(1,palette.grid[2]);
  ctx.save();
  for(let k=-12;k<=12;k++){
   stroke(point(-410,0,k*32),point(410,0,k*32),grad,.7);
   stroke(point(k*32,0,-410),point(k*32,0,410),grad,.7);
  }
  ctx.restore();
+ ctx.save();
+ ctx.fillStyle=palette.dot;
  for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){
   const [x,y]=point(i*48,0,j*48),a=1-Math.hypot((x-cx)/unit,(y-cy)/unit*1.36)/348;
   if(a<0)continue;
-  ctx.fillStyle='rgba(156,212,223,'+a*.75+')';
+  ctx.globalAlpha=a*.75;
   ctx.fillRect(x-1,y-1,2,2)
  }
+ ctx.restore();
 }
 // Parallel signal lanes share two bends and carry packets between modules.
 function link([a,b],id){
  const A=nodes[a].obj.position,B=nodes[b].obj.position;
  const active=tracing?data.steps[step].active.includes(id):selection===a||selection===b;
  const focused=tracing||selection>=0, main=a===0||b===0;
- const color=active||main?mint:ice;
+ const color=active||main?palette.trace:palette.secondaryTrace;
  const dx=B.x-A.x,dz=B.z-A.z, dist=Math.hypot(dx,dz)||1;
  const count=main?7:4;
  ctx.globalAlpha=transition*(focused&&!active?.16:1);
@@ -120,13 +166,14 @@ function link([a,b],id){
   ctx.shadowColor=color;ctx.shadowBlur=active?8:4;
   stroke(tail,head,color,max(1.35,unit*1.95));
   ctx.shadowBlur=0;
-  stroke(sample(t-.012),head,'#eefffb',max(1.6,unit*2.2));
+  stroke(sample(t-.012),head,palette.packet,max(1.6,unit*2.2));
  }
  ctx.globalAlpha=1;
 }
 function drawNode(n,i){
  const core=i===0, selected=selection===i||(tracing&&data.steps[step].active.some(id=>data.edges[id].includes(i)));
- const lit=selected||core,accent=lit?mint:ice;
+ const lit=selected||core,accent=lit?palette.trace:palette.secondaryTrace;
+ const chip=lit?palette.active:palette.inactive;
  const r=core?63:36;
  const p=n.obj.position;
  const at=(x,y,z)=>point(p.x+x,y,p.z+z);
@@ -141,35 +188,37 @@ function drawNode(n,i){
   poly(a,top,rim,max(.65,unit*.95))
  };
  const normal=at(0,0,0);
- ctx.save();ctx.shadowColor=lit?'#38f8c87d':'#609cd84d';ctx.shadowBlur=unit*(lit?26:15);
- poly(ring(r+7,0),ink,accent+'65');ctx.restore();
+ ctx.save();ctx.shadowColor=chip.shadow;ctx.shadowBlur=unit*(lit?26:15);
+ poly(ring(r+7,0),palette.ground,accent+'65');ctx.restore();
  // Pads, edge contacts and vent slots.
  for(let k=-r+9;k<r-5;k+=5)for(const sign of [-1,1]){
   stroke(at(k,1,sign*(r+2)),at(k,1,sign*(r+10)),accent+'98',1.4*unit);
   stroke(at(sign*(r+2),1,k),at(sign*(r+10),1,k),accent+'98',1.4*unit)
  }
- layer(r+3,8,7,'#293640','#72919e','#20303b','#0e171e');
- layer(r,13,4,'#233341',accent+'a0','#1b252e','#101920');
+ layer(r+3,8,7,...palette.baseplate);
+ const [substrateTop,substrateLeft,substrateRight]=palette.substrate;
+ layer(r,13,4,substrateTop,accent+'a0',substrateLeft,substrateRight);
  const plates=core?4:2, spacing=core?16:10;
  const h=14+plates*spacing+(core?3*sin(time*1.35):1.8*sin(time*1.7+i))+(selected?9:0);
  for(let j=1;j<=plates;j++){
   const y=14+(h-14)*j/plates;
-  layer(r-8,y-6,spacing-4,lit?'#116358':'#263f59',lit?'#7affe8':'#8fc3ed',lit?'#1fba9b':'#40617e',lit?'#147061':'#28445d');
+  layer(r-8,y-6,spacing-4,...chip.fins);
   const cap=j===plates;
   const g=ctx.createLinearGradient(normal[0]-r*unit,normal[1]-h*unit,normal[0]+r*unit,normal[1]);
-  g.addColorStop(0,lit?(cap?'#a2ffe2':'#245a57'):(cap?'#536d83':'#202f3d'));
-  g.addColorStop(1,lit?(cap?'#32c3a4':'#133c36'):'#162a3e');
-  layer(r-1,y,6,g,lit?'#9bffe6':'#95b2c9',lit?'#285c58':'#394b61',lit?'#183c38':'#142738');
+  const [startColor,endColor]=cap?chip.cap:chip.inner;
+  g.addColorStop(0,startColor);
+  g.addColorStop(1,endColor);
+  layer(r-1,y,6,g,...chip.casing);
   if(!cap)continue;
-  poly(ring(r-6,y+.2),null,lit?'#1266558a':'#abcfe766',.8);
+  poly(ring(r-6,y+.2),null,chip.outline,.8);
   for(const dx of [-1,1])for(const dz of [-1,1]){
-   let [x,z]=at(dx*(r-10),y+.3,dz*(r-10));ctx.fillStyle=lit?'#217966':'#b2cad9';ctx.fillRect(x-unit,z-unit,2*unit,2*unit)
+   let [x,z]=at(dx*(r-10),y+.3,dz*(r-10));ctx.fillStyle=chip.pin;ctx.fillRect(x-unit,z-unit,2*unit,2*unit)
   }
  }
  const o=at(0,h+.5,0),X=at(1,h+.5,0),Z=at(0,h+.5,1),s=core?1.68:1;
  ctx.save();
  ctx.transform((X[0]-o[0])*s,(X[1]-o[1])*s,(Z[0]-o[0])*s,(Z[1]-o[1])*s,o[0],o[1]);
- ctx.rotate(-Math.PI/4);ctx.lineWidth=3.1;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=lit?'#075044':'#e3f5ff';
+ ctx.rotate(-Math.PI/4);ctx.lineWidth=3.1;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=chip.icon;
  ctx.stroke(symbols[data.nodes[i].icon]);ctx.restore();
  n.x=o[0];n.y=(o[1]+normal[1])/2;n.r=unit*r*.80+(normal[1]-o[1])*.48;
 }
@@ -308,6 +357,9 @@ $('#next').onclick=()=>jump(step+1);
 $('#overview').onclick=()=>select(-1);
 $('#reset').onclick=()=>{targetYaw=targetPitch=pointerX=pointerY=lookX=lookY=0;schedule()};
 document.addEventListener('visibilitychange',schedule);
+const themeObserver=new MutationObserver(updatePalette);
+themeObserver.observe(root,{attributes:true,attributeFilter:['data-theme']});
+prefersLight.addEventListener('change',updatePalette);
 const observer = new ResizeObserver(resize);
 observer.observe($('#space'));
 resize();sync();
@@ -316,6 +368,8 @@ return () => {
   visible = false;
   cancelAnimationFrame(raf);
   observer.disconnect();
+  themeObserver.disconnect();
+  prefersLight.removeEventListener('change',updatePalette);
   document.removeEventListener('visibilitychange', schedule);
   $('#labels').replaceChildren();
   $('#steps').replaceChildren();

@@ -1,13 +1,30 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline'">
 <title>Schematics</title>
 <style>
-*{box-sizing:border-box}body{background:#091116;color:#edf6fa;margin:0;font:16px/1.5 system-ui,sans-serif}main{max-width:940px;margin:auto;padding:clamp(16px,4vw,42px)}header,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer{justify-content:space-between}small,#status{font:12px monospace;letter-spacing:.12em;text-transform:uppercase;color:#75ffd1}h1{font-size:clamp(24px,4vw,36px);line-height:1.15;letter-spacing:-.04em;margin:18px 0 0;overflow-wrap:anywhere}
-#space{position:relative;height:clamp(290px,min(69vw,58vh),580px);background:radial-gradient(ellipse,#12242c,transparent 72%)}canvas{width:100%;height:100%;touch-action:none;cursor:grab}button{background:#122129;color:#c6dbe5;border:1px solid #30424e;border-radius:8px;padding:9px 13px;cursor:pointer;font:500 14px system-ui}button:hover,button:focus-visible,.node[aria-pressed=true]{border-color:#79ffd1;color:white}button:focus-visible,canvas:focus-visible{outline:2px solid #9fcaff}
-.node{position:absolute;transform:translate(-50%,-50%);padding:4px 8px;font:clamp(10px,1.5vw,13px) monospace;white-space:nowrap;background:#0a151ef0;border-radius:5px}.minor:not(:focus-visible){opacity:0}.node:focus-visible{z-index:3}.node[data-core],.node.active{color:#75ffd1;border-color:#34695d}
-section{border-top:1px solid #2b414b;padding-top:18px}p{margin:8px 0 18px;min-height:3em;overflow-wrap:anywhere}#play{background:#75ffd1;color:#071518;min-width:82px}#steps{flex:1;display:flex;gap:3px}#steps button{flex:1;border:none;background:linear-gradient(#30424e,#30424e) center/100% 4px no-repeat;padding:0;height:32px;min-width:2px}#steps button[aria-current=true],#steps button:hover{background-image:linear-gradient(#75ffd1,#75ffd1)}
-footer{color:#94abb8;font-size:13px;margin-top:18px}footer button,header button{font-size:12px;background:transparent}
+:root{
+  color-scheme:light dark;
+  --page:light-dark(#f1f6f5,#091116);
+  --text:light-dark(#172c35,#edf6fa);
+  --muted:light-dark(#40606e,#94abb8);
+  --stage:light-dark(#dce9eb,#12242c);
+  --button:light-dark(#e9f1f2,#122129);
+  --button-text:light-dark(#294651,#c6dbe5);
+  --border:light-dark(#7898a2,#30424e);
+  --divider:light-dark(#a3bdc5,#2b414b);
+  --label:light-dark(#edf5f6f5,#0a151ef0);
+  --accent:light-dark(#006b57,#75ffd1);
+  --accent-border:light-dark(#34786b,#34695d);
+  --accent-text:light-dark(#fff,#071518);
+  --focus:light-dark(#265b9a,#9fcaff);
+}
+*{box-sizing:border-box}body{background:var(--page);color:var(--text);margin:0;font:16px/1.5 system-ui,sans-serif}main{max-width:940px;margin:auto;padding:clamp(16px,4vw,42px)}header,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer{justify-content:space-between}small,#status{font:12px monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(24px,4vw,36px);line-height:1.15;letter-spacing:-.04em;margin:18px 0 0;overflow-wrap:anywhere}
+#space{position:relative;height:clamp(290px,min(69vw,58vh),580px);background:radial-gradient(ellipse,var(--stage),transparent 72%)}canvas{width:100%;height:100%;touch-action:none;cursor:grab}button{background:var(--button);color:var(--button-text);border:1px solid var(--border);border-radius:8px;padding:9px 13px;cursor:pointer;font:500 14px system-ui}button:hover,button:focus-visible,.node[aria-pressed=true]{border-color:var(--accent);color:var(--text)}button:focus-visible,canvas:focus-visible{outline:2px solid var(--focus)}
+.node{position:absolute;transform:translate(-50%,-50%);padding:4px 8px;font:clamp(10px,1.5vw,13px) monospace;white-space:nowrap;background:var(--label);border-radius:5px}.minor:not(:focus-visible){opacity:0}.node:focus-visible{z-index:3}.node[data-core],.node.active{color:var(--accent);border-color:var(--accent-border)}
+section{border-top:1px solid var(--divider);padding-top:18px}p{margin:8px 0 18px;min-height:3em;overflow-wrap:anywhere}#play{background:var(--accent);color:var(--accent-text);min-width:82px}#steps{flex:1;display:flex;gap:3px}#steps button{flex:1;border:none;background:linear-gradient(var(--border),var(--border)) center/100% 4px no-repeat;padding:0;height:32px;min-width:2px}#steps button[aria-current=true],#steps button:hover{background-image:linear-gradient(var(--accent),var(--accent))}
+footer{color:var(--muted);font-size:13px;margin-top:18px}footer button,header button{font-size:12px;background:transparent}
 @media(max-width:550px){#steps{flex-basis:100%}p{min-height:4.5em;font-size:15px}.node{padding:3px 4px}}
 </style>
 <main><header><small>Schematics &nbsp; / &nbsp; System trace</small><button id="reset">Reset view</button></header>

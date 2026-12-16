@@ -1,4 +1,4 @@
-import { App } from "@modelcontextprotocol/ext-apps";
+import { App, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import { diagram, normalize } from "./scene.js";
 import metadata from "../package.json" with { type: "json" };
 const { version } = metadata;
@@ -64,6 +64,12 @@ app.onteardown = async () => {
   unmount?.();
   return {};
 };
-app.connect().catch(() => {
-  notice.textContent = "Open the diagram in an MCP Apps client or use the offline renderer.";
-});
+function applyHostTheme(context: ReturnType<App["getHostContext"]>) {
+  if (context?.theme) applyDocumentTheme(context.theme);
+}
+app.addEventListener("hostcontextchanged", applyHostTheme);
+app.connect()
+  .then(() => applyHostTheme(app.getHostContext()))
+  .catch(() => {
+    notice.textContent = "Open the diagram in an MCP Apps client or use the offline renderer.";
+  });

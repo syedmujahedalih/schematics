@@ -6,8 +6,28 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def snapshot_canvas(canvas):
+    return canvas.evaluate("""async canvas => {
+      for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame);
+      return canvas.toDataURL();
+    }""")
+
+
+def check_canvas_redraw(canvas, before):
+    assert canvas.evaluate("""(canvas, before) => new Promise(resolve => {
+      const deadline = performance.now() + 2500;
+      function check(now) {
+        if (canvas.toDataURL() !== before) resolve(true);
+        else if (now >= deadline) resolve(false);
+        else requestAnimationFrame(check);
+      }
+      requestAnimationFrame(check);
+    })""", before)
+
+
 def check(browser, file, width):
-    page = browser.new_page(viewport=dict(width=width, height=820), reduced_motion="reduce")
+    theme = "light" if width == 375 else "dark"
+    page = browser.new_page(viewport=dict(width=width, height=820), reduced_motion="reduce", color_scheme=theme)
     errors, remote = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request", lambda r: remote.append(r.url) if not r.url.startswith("file:") else None)
@@ -18,6 +38,16 @@ def check(browser, file, width):
     assert page.locator(".minor").count() == 0
     page.locator("#next").click()
     assert "2 /" in page.locator("#status").inner_text()
+    background = {"light": "rgb(241, 246, 245)", "dark": "rgb(9, 17, 22)"}
+    assert page.locator("body").evaluate("body => getComputedStyle(body).backgroundColor") == background[theme]
+    canvas = page.locator("canvas")
+    before_theme = snapshot_canvas(canvas)
+    next_theme = "dark" if theme == "light" else "light"
+    page.emulate_media(color_scheme=next_theme)
+    check_canvas_redraw(canvas, before_theme)
+    assert page.locator("body").evaluate("body => getComputedStyle(body).backgroundColor") == background[next_theme]
+    assert "2 /" in page.locator("#status").inner_text()
+    assert page.locator("#play").inner_text() == "Play"
     page.locator(".node").first.click()
     assert page.locator("#status").text_content() == page.locator(".node").first.text_content()
     page.locator("#play").click()
