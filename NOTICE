@@ -1,0 +1,6 @@
+The MIT License in LICENSE covers the original Schematics source code, agent
+skill, and documentation. The Schematics logo and reviewer walkthrough video
+are excluded from that license.
+
+Third-party components retain their own licenses. The bundled Three.js code
+carries the notice in three-LICENSE.txt alongside the library.
