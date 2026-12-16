@@ -37,7 +37,7 @@ Pass the resulting scene to `render_diagram` after edits or retries. The Worker 
 
 ## Test the skill locally
 
-Run `python3 scripts/build.py` to create the two offline installers and example diagrams. The renderer needs only Python 3.9+. If your chat client cannot execute the script, ask for the scene JSON and render it locally.
+Run `npm run build`, then `python3 scripts/build.py`, to create the two offline installers and example diagrams. The skill's renderer needs only Node 18 or newer. If your chat client cannot execute the script, ask for the scene JSON and render it locally.
 
 | Client | How to load Schematics |
 | --- | --- |
@@ -66,15 +66,15 @@ Open `dist/agents.html`, `dist/prefill.html`, `dist/kv-cache.html` or `dist/netw
 
 Copy [the coding example](examples/agents.json) or [the inference example](examples/prefill.json). Give the central component the first slot. The others run clockwise from the left. A step contains a sentence and directed links. Group parallel operations together, use separate steps for sequential work and repeat an earlier link for a retry. See the [authoring instructions](skills/animate-system/SKILL.md) for limits and icons.
 
-For work that happens inside a stack of layers, such as a model's KV cache or a network stack, set `"layout": "stack"`. Copy [the KV cache example](examples/kv-cache.json) or [the TCP example](examples/network.json). Each layer is a storey with one cell per column, and steps recolour cells to show what was read, written, lost or freed. The server schema in `server/scene.ts` and the offline renderer in `render.py` validate these scenes the same way, and `tests/mcp.test.mjs` checks that they agree.
+For work that happens inside a stack of layers, such as a model's KV cache or a network stack, set `"layout": "stack"`. Copy [the KV cache example](examples/kv-cache.json) or [the TCP example](examples/network.json). Each layer is a storey with one cell per column, and steps recolour cells to show what was read, written, lost or freed. The server and the offline renderer share one schema in `server/scene.ts`.
 
 ```sh
-python3 skills/animate-system/scripts/render.py examples/agents.json --check
-python3 skills/animate-system/scripts/render.py examples/agents.json my-trace.html
-python3 -m unittest discover -s tests
+node skills/animate-system/scripts/render.mjs examples/agents.json --check
+node skills/animate-system/scripts/render.mjs examples/agents.json my-trace.html
+npm test
 ```
 
-The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components, or 2–12 in a layered scene, and up to 40 steps. It draws directed workflows, not quantitative charts.
+`npm run build` generates `render.mjs` from `server/render.ts` and the schema, so commit it after changing either. The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components, or 2–12 in a layered scene, and up to 40 steps. It draws directed workflows, not quantitative charts.
 
 ## Deploy to Cloudflare
 

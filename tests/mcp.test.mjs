@@ -83,22 +83,47 @@ test("Layered scenes render, edit and replay", async t => {
   assert.equal((await call("render_diagram", { scene: broken })).isError, true);
 });
 
-test("The offline renderer normalizes scenes exactly like the server", async () => {
+test("The offline renderer validates, normalizes and embeds scenes", async () => {
+  const { validate, render } = await import("../skills/animate-system/scripts/render.mjs");
   const { outputFiles } = await build({
     entryPoints: ["server/scene.ts"], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent"
   });
   const { diagram, normalize } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
+  const assets = new URL("../skills/animate-system/assets/", import.meta.url);
+  const load = async name => JSON.parse(await readFile(`examples/${name}.json`, "utf8"));
   for (const name of ["agents", "prefill", "kv-cache", "network"]) {
-    const file = `examples/${name}.json`;
-    const python = execFileSync("python3", ["-c",
-      "import json,sys;sys.path.insert(0,'skills/animate-system/scripts');from render import normalize;" +
-      "print(json.dumps(normalize(json.load(open(sys.argv[1]))),separators=(',',':'),ensure_ascii=False))", file
-    ], { encoding: "utf8" }).trim();
-    const server = JSON.stringify(normalize(diagram.parse(JSON.parse(await readFile(file, "utf8")))));
-    assert.equal(python, server, name);
+    const example = await load(name);
+    const html = render(example, assets);
+    const embedded = JSON.parse(html.match(/id="data">(.*?)<\/script>/s)[1]);
+    assert.deepEqual(embedded, normalize(diagram.parse(example)), name);
   }
-  // The same broken scenes that tests/test_plugin.py rejects.
-  const base = JSON.parse(await readFile("examples/network.json", "utf8"));
+
+  // Hub scenes: parallel links, a repeated round trip, and the same output as before layouts.
+  const hub = validate(scene);
+  assert.deepEqual(Object.keys(hub), ["title", "nodes", "edges", "steps"]);
+  assert.ok(hub.steps.every(step => Object.keys(step).join() === "text,active"));
+  assert.equal(hub.steps[3].active.length, 2);
+  assert.deepEqual(hub.steps[3].active, hub.steps[7].active);
+  for (const links of [[["issue", "unknown"]], [["issue", "issue"]], [], [["lead", "issue"], ["lead", "issue"]]]) {
+    assert.throws(() => validate({ ...scene, steps: [{ text: "Bad", links }] }), undefined, JSON.stringify(links));
+  }
+  const twins = structuredClone(scene);
+  twins.nodes[0].id = "worker";
+  assert.throws(() => validate(twins));
+
+  // Scene text is data: it can't close the script tag or expand a template slot.
+  const hostile = { ...scene, title: "</script><script>alert(1)</script>@@APP@@" };
+  const html = render(hostile, assets);
+  assert.ok(!html.includes("<script>alert"));
+  assert.ok(html.includes("\\u003c/script>"));
+  assert.ok(html.includes("@@APP@@"));
+
+  // Layered scenes: defaults and broken scenes.
+  const kv = validate(await load("kv-cache"));
+  assert.deepEqual(kv.stack.lanes, ["K", "V"]);
+  assert.equal(kv.stack.group, 4);
+  assert.ok(kv.steps.some(step => step.blocked.length));
+  const base = await load("network");
   const cases = [
     s => s.steps[0].paint[0].state = "unknown", s => s.steps[0].paint[0].base = [0, 1],
     s => s.steps[0].paint[0].cells = [0, 10], s => s.steps[0].paint[0].layers = [1, 5],
@@ -110,8 +135,15 @@ test("The offline renderer normalizes scenes exactly like the server", async () 
     s => s.stack.groupLabel = "page", s => s.layout = "grid"
   ];
   cases.forEach((change, index) => {
-    const scene = structuredClone(base);
-    change(scene);
-    assert.throws(() => normalize(diagram.parse(scene)), undefined, `case ${index}`);
+    const broken = structuredClone(base);
+    change(broken);
+    assert.throws(() => validate(broken), undefined, `case ${index}`);
   });
+});
+
+test("The offline renderer's command line", () => {
+  const cli = (...args) => execFileSync("node", ["skills/animate-system/scripts/render.mjs", ...args], { encoding: "utf8", stdio: "pipe" });
+  assert.equal(cli("examples/network.json", "--check").trim(), "Valid scene");
+  assert.throws(() => cli("examples/network.json", "out.txt"), /\.html output/);
+  assert.throws(() => cli("examples/network.json"), /\.html output/);
 });

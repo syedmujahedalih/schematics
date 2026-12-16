@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 const id = z.string().max(32).regex(/^[a-z][a-z0-9-]*$/);
 const text = (limit: number) => z.string().trim().min(1).max(limit);
@@ -101,7 +101,7 @@ export const retry = z.strictObject({
   retries: z.number().int().min(1).max(5)
 });
 
-// Map the portable, editable scene to the same indexed geometry used by render.py.
+// Map the portable, editable scene to the indexed geometry the viewer draws.
 export function normalize(scene: Diagram) {
   if ("layout" in scene) return normalizeStack(scene);
   const indices = new Map(scene.nodes.map((item, index) => [item.id, index]));

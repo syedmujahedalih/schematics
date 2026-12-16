@@ -1,89 +1,14 @@
 import json
 from pathlib import Path
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from scripts.build import ROOT, build
-from render import normalize, render
+from scripts.build import ROOT, RENDER, build
 
 
 class PluginTests(unittest.TestCase):
-    def setUp(self):
-        self.scene = json.loads((ROOT / "examples/agents.json").read_text(encoding="utf-8"))
-
-    def test_parallel_and_retry(self):
-        frames = normalize(self.scene)["steps"]
-        self.assertEqual(len(frames[3]["active"]), 2)
-        self.assertEqual(frames[3]["active"], frames[7]["active"])
-
-    def test_invalid_data(self):
-        for links in [[["issue", "unknown"]], [["issue", "issue"]], [], [["lead","issue"]]*2]:
-            self.scene["steps"][0]["links"] = links
-            with self.assertRaises(ValueError):
-                normalize(self.scene)
-
-    def test_duplicate_ids(self):
-        self.scene["nodes"][0]["id"] = "worker"
-        with self.assertRaises(ValueError):
-            normalize(self.scene)
-
-    def test_hub_output_unchanged(self):
-        data = normalize(self.scene)
-        self.assertEqual(set(data), {"title", "nodes", "edges", "steps"})
-        self.assertTrue(all(set(step) == {"text", "active"} for step in data["steps"]))
-
-    def test_stack_examples(self):
-        for name in ("kv-cache", "network"):
-            scene = json.loads((ROOT / f"examples/{name}.json").read_text(encoding="utf-8"))
-            data = normalize(scene)
-            self.assertEqual(data["layout"], "stack")
-            self.assertEqual(len(data["stack"]["states"]), len(scene["stack"]["states"]))
-            self.assertTrue(any(step["blocked"] for step in data["steps"]) or name == "network")
-            for step in data["steps"]:
-                for key in step["rows"]:
-                    self.assertEqual(data["nodes"][int(key)]["kind"], "table")
-        kv = normalize(json.loads((ROOT / "examples/kv-cache.json").read_text(encoding="utf-8")))
-        self.assertEqual(kv["stack"]["lanes"], ["K", "V"])
-        self.assertEqual(kv["stack"]["group"], 4)
-
-    def test_stack_invalid(self):
-        base = json.loads((ROOT / "examples/network.json").read_text(encoding="utf-8"))
-        def edit(change):
-            scene = json.loads(json.dumps(base))
-            change(scene)
-            return scene
-        cases = [
-            lambda s: s["steps"][0]["paint"][0].update(state="unknown"),
-            lambda s: s["steps"][0]["paint"][0].update(base=[0, 1]),
-            lambda s: s["steps"][0]["paint"][0].update(cells=[0, 10]),
-            lambda s: s["steps"][0]["paint"][0].update(layers=[1, 5]),
-            lambda s: s["nodes"][0].update(layer=1),
-            lambda s: s["nodes"][5].update(place="stack"),
-            lambda s: s["nodes"][1].update(layer=3),
-            lambda s: s["nodes"].extend([dict(id=f"x{i}", label="X", detail="X", place="front") for i in range(2)]),
-            lambda s: s["stack"].pop("transcript"),
-            lambda s: s["steps"][0].update(rows={"app": [["a"]]}),
-            lambda s: s["steps"][0]["links"][0].append("stuck"),
-            lambda s: s["stack"].pop("slots"),
-            lambda s: s["stack"]["states"].append(dict(id="clear", label="Clear", color="blue")),
-            lambda s: s["steps"][0].update(exit=10),
-            lambda s: s["stack"].update(groupLabel="page"),
-            lambda s: s.update(layout="grid"),
-        ]
-        for index, change in enumerate(cases):
-            with self.subTest(case=index), self.assertRaises(ValueError):
-                normalize(edit(change))
-
-    def test_untrusted_text(self):
-        self.scene["title"] = "</script><script>alert(1)</script>@@APP@@"
-        html = render(self.scene)
-        self.assertNotIn("<script>alert", html)
-        self.assertIn(r"\u003c/script>", html)
-        self.assertIn("@@APP@@", html)
-
     def test_versions(self):
         for key in ["name", "version", "description", "license"]:
             self.assertEqual(json.loads((ROOT/"plugin.json").read_text())[key],
@@ -134,9 +59,10 @@ class PluginTests(unittest.TestCase):
                     archive.extractall(dest)
                 root = dest / prefix / "animate-system"
                 self.assertTrue((root / "SKILL.md").is_file())
+                self.assertEqual((root / "scripts/render.mjs").read_bytes(), RENDER.read_bytes())
                 for scene in (ROOT / "examples").glob("*.json"):
                     result = dest / (scene.stem + ".html")
-                    command = [sys.executable,root/"scripts/render.py",scene,result]
+                    command = ["node",root/"scripts/render.mjs",scene,result]
                     subprocess.run(command,check=True,capture_output=True,cwd=dest)
                     self.assertEqual(result.read_bytes(),(out/result.name).read_bytes())
                     self.assertNotEqual(subprocess.run(command,capture_output=True).returncode,0)
