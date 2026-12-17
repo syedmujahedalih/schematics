@@ -61,7 +61,10 @@ const stackNode = node.extend({
 });
 const stackStep = z.strictObject({
   text: text(MAX_STEP_TEXT),
-  links: z.array(z.union([z.array(id).length(2), z.tuple([id, id, z.literal("blocked")])])).min(1).max(12)
+  links: z.array(z.array(id).min(2).max(3).refine(
+    link => link.length === 2 || link[2] === "blocked",
+    "A third link item must be blocked."
+  )).min(1).max(12)
     .describe("Directed [from, to] pairs that run concurrently. Add \"blocked\" to show a stalled transfer."),
   phase: text(24).optional(),
   paint: z.array(paint).max(12).optional(),
