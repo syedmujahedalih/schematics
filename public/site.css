@@ -1,0 +1,15 @@
+:root {
+  color-scheme: dark;
+  background: #0b1216;
+  color: #e8f5f3;
+  font-family: system-ui, sans-serif;
+}
+body { margin: 0; }
+main { width: min(calc(100% - 2.5rem), 46rem); margin: clamp(2rem, 7vw, 5rem) auto; }
+h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.1; text-wrap: balance; }
+h2 { margin: 2rem 0 .5rem; font-size: 1.22rem; }
+p { margin: 0 0 1rem; color: #c2d2d1; line-height: 1.65; overflow-wrap: anywhere; }
+a { color: #75ffd1; text-underline-offset: .2em; }
+a:focus-visible { outline: 2px solid #75ffd1; outline-offset: .2rem; }
+.review-page { max-width: 58rem; }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; margin: 1.25rem 0; background: #080e11; outline: 1px solid #244344; }

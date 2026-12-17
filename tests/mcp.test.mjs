@@ -170,3 +170,52 @@ test("The offline renderer runs through symlinked paths", t => {
   assert.equal(printed.trim(), output);
   assert.match(readFileSync(join(real, "out", "network.html"), "utf8"), /<script type="application\/json" id="data">/);
 });
+
+test("Rate-limit tool calls per batch and keep discovery available", async () => {
+  let units = 0;
+  const env = {
+    MCP_TOOL_LIMIT: {
+      async limit({ key, delta }) {
+        assert.equal(key, "schematics:tool-calls");
+        units += delta;
+        return { success: units <= 3 };
+      }
+    }
+  };
+  const send = body => worker.fetch(new Request("http://localhost/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json; charset=utf-8", accept: "application/json, text/event-stream" },
+    body: typeof body === "string" ? body : JSON.stringify(body)
+  }), env);
+  const rpc = (id, method, params = {}) => ({ jsonrpc: "2.0", id, method, params });
+  const render = id => rpc(id, "tools/call", { name: "render_diagram", arguments: { scene } });
+  const initialize = rpc(1, "initialize", {
+    protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" }
+  });
+  assert.equal((await send(initialize)).status, 200);
+
+  const batch = await send([render(2), rpc(3, "tools/list"), render(4)]);
+  assert.equal(batch.status, 200);
+  assert.equal((await batch.json()).length, 3);
+  assert.equal(units, 2);
+  assert.equal((await send(render(5))).status, 200);
+
+  const limited = await send(render("limited-call"));
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "60");
+  const error = await limited.json();
+  assert.equal(error.id, "limited-call");
+  assert.equal(error.error.code, -32029);
+
+  const discovery = await send(rpc(6, "tools/list"));
+  assert.equal(discovery.status, 200);
+  const { result: { tools } } = await discovery.json();
+  const uri = tools.find(tool => tool.name === "render_diagram")._meta.ui.resourceUri;
+  const viewer = await send(rpc(7, "resources/read", { uri }));
+  assert.equal((await viewer.json()).result.contents[0].mimeType, "text/html;profile=mcp-app");
+  assert.equal((await send(initialize)).status, 200);
+  assert.equal((await worker.fetch(new Request("http://localhost/health"), env)).status, 200);
+  assert.equal((await send("{")).status, 400);
+  assert.equal((await send("a".repeat(131073))).status, 413);
+  assert.equal(units, 4);
+});

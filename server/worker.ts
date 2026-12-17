@@ -1,11 +1,19 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { MAX_BATCH_SIZE, readRequestBody, requestBodyTooLargeMessage } from "@modelcontextprotocol/sdk/server/requestBody.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { isJsonContentType } from "@modelcontextprotocol/sdk/shared/mediaType.js";
 import { z } from "zod";
 import { diagram, edit, normalize, retry, simulate, update, type Diagram } from "./scene.js";
 import metadata from "../package.json" with { type: "json" };
 const { version } = metadata;
 
 declare const WIDGET_HTML: string;
+type ToolRateLimit = {
+  limit(options: { key: string; delta: number }): Promise<{ success: boolean }>;
+};
+
+const maxRequestBodySize = 128 * 1024;
+const toolRateWindowSeconds = 60;
 const uri = "ui://schematics/viewer-" + version + ".html";
 const mimeType = "text/html;profile=mcp-app";
 const outputSchema = z.object({ scene: diagram });
@@ -60,8 +68,43 @@ function createServer(domain: string) {
   return server;
 }
 
+function mcpError(status: number, code: number, message: string, id: string | number | null = null, headers?: HeadersInit) {
+  return Response.json({ jsonrpc: "2.0", id, error: { code, message } }, { status, headers });
+}
+
+async function checkToolRate(request: Request, limiter: ToolRateLimit) {
+  const accept = request.headers.get("accept");
+  if (!accept?.includes("application/json") || !accept.includes("text/event-stream")
+      || !isJsonContentType(request.headers.get("content-type"))) {
+    return undefined;
+  }
+
+  let parsedBody: unknown;
+  try {
+    const body = await readRequestBody(request, maxRequestBodySize);
+    if (body.tooLarge) {
+      return mcpError(413, -32000, requestBodyTooLargeMessage(maxRequestBodySize));
+    }
+    parsedBody = JSON.parse(body.text);
+  } catch {
+    return mcpError(400, -32700, "Parse error: Invalid JSON");
+  }
+
+  const messages: unknown[] = Array.isArray(parsedBody) ? parsedBody : [parsedBody];
+  if (messages.length > MAX_BATCH_SIZE) return { parsedBody };
+  const toolCalls = messages.filter(message => typeof message === "object" && message !== null
+    && "method" in message && message.method === "tools/call").length;
+  if (toolCalls > 0 && !(await limiter.limit({ key: "schematics:tool-calls", delta: toolCalls })).success) {
+    const id = typeof parsedBody === "object" && parsedBody !== null && "id" in parsedBody ? parsedBody.id : null;
+    return mcpError(429, -32029, "Schematics is receiving too many tool calls. Try again shortly.",
+      typeof id === "string" || typeof id === "number" ? id : null,
+      { "Retry-After": String(toolRateWindowSeconds) });
+  }
+  return { parsedBody };
+}
+
 export default {
-  async fetch(request: Request, env?: { OPENAI_CHALLENGE?: string }): Promise<Response> {
+  async fetch(request: Request, env?: { OPENAI_CHALLENGE?: string; MCP_TOOL_LIMIT?: ToolRateLimit }): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/.well-known/openai-apps-challenge" && env?.OPENAI_CHALLENGE) {
       return new Response(env.OPENAI_CHALLENGE, { headers: { "Cache-Control": "no-store" } });
@@ -80,13 +123,15 @@ export default {
     if (request.method !== "POST") {
       return new Response(null, { status: 405, headers: { Allow: "POST" } });
     }
+    const rateCheck = env?.MCP_TOOL_LIMIT && await checkToolRate(request, env.MCP_TOOL_LIMIT);
+    if (rateCheck instanceof Response) return rateCheck;
     const server = createServer(url.origin);
     const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: 131072
+      sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize
     });
     await server.connect(transport);
     try {
-      return await transport.handleRequest(request);
+      return await transport.handleRequest(request, rateCheck);
     } finally {
       await server.close();
     }

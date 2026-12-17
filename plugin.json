@@ -17,14 +17,14 @@
     "com.openai": {
       "interface": {
         "displayName": "Schematics",
-        "shortDescription": "Interactive 3D system diagrams",
-        "longDescription": "Trace a request through an interactive 3D diagram. Inspect components, follow parallel tasks and replay retries. Save the diagram as editable JSON or offline HTML in supported clients.",
+        "shortDescription": "Interactive isometric diagrams",
+        "longDescription": "Explore how a request moves through a system. Rotate an isometric diagram, inspect components, step through parallel handoffs and replay illustrative retries. Schematics draws from the scene assembled in your conversation. Save editable JSON or standalone HTML in hosts that support downloads.",
         "developerName": "Mujahed Syed",
         "category": "Developer Tools",
         "brandColor": "#0D7662",
         "defaultPrompt": [
           "Animate a coding agent running tests and retrying a failed build.",
-          "Show me what prefill stores in the KV cache."
+          "Visualize how prefill and decode hand off the KV cache in an inference system."
         ],
         "capabilities": [
           "Render interactive system diagrams",
@@ -32,13 +32,13 @@
         ],
         "websiteURL": "https://github.com/syedmujahedalih/schematics",
         "supportURL": "https://github.com/syedmujahedalih/schematics/issues",
-        "privacyPolicyURL": "https://github.com/syedmujahedalih/schematics/blob/main/PRIVACY.md",
+        "privacyPolicyURL": "https://schematics-mcp.msyed.workers.dev/privacy",
         "brandColorDark": "#75FFD1",
         "composerIcon": "./assets/schematics.svg",
         "logo": "./assets/schematics.svg"
       },
       "publication": {
-        "release_notes": "Added an interactive MCP Apps viewer, component edits and retry playback."
+        "release_notes": "Initial directory release combining the Schematics skill with a hosted MCP server. Explore interactive isometric diagrams, including a layered KV cache, in light and dark themes. Edit components, replay retries, and export HTML or JSON in supported hosts. The hosted server limits tool-call bursts and returns HTTP 429 with a retry interval while MCP discovery stays available. Aggregate Worker metrics support reliability monitoring."
       }
     }
   },

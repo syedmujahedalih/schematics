@@ -3,5 +3,13 @@
   "main": "dist/worker.mjs",
   "compatibility_date": "2026-03-01",
   "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public" },
+  "ratelimits": [
+    {
+      "name": "MCP_TOOL_LIMIT",
+      "namespace_id": "2026121401",
+      "simple": { "limit": 300, "period": 60 }
+    }
+  ],
   "observability": { "enabled": false }
 }
