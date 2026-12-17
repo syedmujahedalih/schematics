@@ -6,7 +6,7 @@ The offline renderer reads the scene and creates an HTML file in the execution e
 
 With the remote viewer enabled, the host sends scene JSON and requested edits to the configured Schematics server. The server processes them in memory to validate, transform and display the diagram. The application code stores no request bodies or account records and logs no scene content. Schematics does not use cookies or analytics. Playback and file export run in the viewer.
 
-The reference deployment uses Cloudflare Workers. Cloudflare handles HTTPS traffic and may process network metadata such as IP addresses for service operation and security under [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/). Infrastructure retention depends on the provider and deployment settings. Use the local Python renderer to avoid sending a scene to an MCP server.
+The reference deployment uses Cloudflare Workers. Cloudflare handles HTTPS traffic and may process network metadata such as IP addresses for service operation and security under [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/). Infrastructure retention depends on the provider and deployment settings. Use the local Node renderer to avoid sending a scene to an MCP server.
 
 The host you use to run Schematics, such as ChatGPT or Codex, processes your request and may store conversation history, attachments or generated files according to its own terms, privacy policy and data controls. You can manage or delete the conversation and attachments using the host's controls. You can delete local copies from your filesystem.
 

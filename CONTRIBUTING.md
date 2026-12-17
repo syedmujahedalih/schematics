@@ -37,7 +37,7 @@ Pass the resulting scene to `render_diagram` after edits or retries. The Worker 
 
 ## Test the skill locally
 
-Run `python3 scripts/build.py` to create the two offline installers and example diagrams. The renderer needs only Python 3.9+. If your chat client cannot execute the script, ask for the scene JSON and render it locally.
+Run `npm run build`, then `python3 scripts/build.py`, to create the two offline installers and example diagrams. The skill's renderer needs only Node 18 or newer. If your chat client cannot execute the script, ask for the scene JSON and render it locally.
 
 | Client | How to load Schematics |
 | --- | --- |
@@ -60,19 +60,21 @@ For a persistent Claude Code installation, run `/plugin marketplace add syedmuja
 python3 scripts/build.py
 ```
 
-Open `dist/agents.html` or `dist/prefill.html`. Drag or focus the diagram and use the arrow keys to rotate. Press Home to reset the camera. Select a chip to inspect it. Use the timeline to revisit any handoff. Playback starts paused when reduced motion is enabled.
+Open `dist/agents.html`, `dist/prefill.html`, `dist/kv-cache.html` or `dist/network.html`. Drag or focus the diagram and use the arrow keys to rotate. Press Home to reset the camera. Select a chip to inspect it. Use the timeline to revisit any handoff. Playback starts paused when reduced motion is enabled.
 
 ## Design a trace
 
 Copy [the coding example](examples/agents.json) or [the inference example](examples/prefill.json). Give the central component the first slot. The others run clockwise from the left. A step contains a sentence and directed links. Group parallel operations together, use separate steps for sequential work and repeat an earlier link for a retry. See the [authoring instructions](skills/animate-system/SKILL.md) for limits and icons.
 
+For work that happens inside a stack of layers, such as a model's KV cache or a network stack, set `"layout": "stack"`. Copy [the KV cache example](examples/kv-cache.json) or [the TCP example](examples/network.json). Each layer is a storey with one cell per column, and steps recolour cells to show what was read, written, lost or freed. The server and the offline renderer share one schema in `server/scene.ts`.
+
 ```sh
-python3 skills/animate-system/scripts/render.py examples/agents.json --check
-python3 skills/animate-system/scripts/render.py examples/agents.json my-trace.html
-python3 -m unittest discover -s tests
+node skills/animate-system/scripts/render.mjs examples/agents.json --check
+node skills/animate-system/scripts/render.mjs examples/agents.json my-trace.html
+npm test
 ```
 
-The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components and up to 40 steps. It draws directed workflows, not quantitative charts.
+`npm run build` generates `render.mjs` from `server/render.ts` and the schema, and copies Zod's license notice beside it as `zod-LICENSE.txt`, because the renderer bundles Zod. Commit both after changing the renderer, the schema or the Zod version. The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components, or 2–12 in a layered scene, and up to 40 steps. It draws directed workflows, not quantitative charts.
 
 ## Deploy to Cloudflare
 
@@ -104,3 +106,5 @@ Check the scanned tools and run the [five positive and three negative review cas
 The scene uses a Three.js r180 orthographic camera, scene graph and matrix transforms with Canvas 2D drawing. The bundled Three.js subset retains its [MIT license](skills/animate-system/assets/three-LICENSE.txt). To regenerate it, export Vector3, Matrix4, Scene, Group and OrthographicCamera from three@0.180.0/build/three.core.min.js in a local entry module and bundle using esbuild 0.25.12 with `--bundle --minify --format=iife --global-name=THREE`.
 
 For optional browser tests, install the Python Playwright package and Chromium, build the examples, then run `python3 tests/browser_check.py` and `python3 tests/widget_check.py` after `npm run build`. Set `CHROMIUM_PATH` to use an existing Chromium executable.
+
+Without a browser, `node tests/canvas_check.mjs` runs the viewer in Node with a Skia canvas after `npm install --no-save @napi-rs/canvas`. It visits every step of every example at desktop and phone sizes in both themes, plays each example through, and fails on errors or hidden labels. Pass a directory to save PNGs. Its labels use estimated text widths, so confirm layout changes in a browser as well.

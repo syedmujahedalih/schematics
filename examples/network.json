@@ -1,0 +1,547 @@
+{
+  "title": "Sending a file over TCP, down the network stack",
+  "layout": "stack",
+  "stack": {
+    "layers": [
+      "NIC driver",
+      "IP",
+      "TCP",
+      "Socket"
+    ],
+    "columns": 10,
+    "states": [
+      {
+        "id": "queued",
+        "label": "Waiting in the send buffer",
+        "color": "blue"
+      },
+      {
+        "id": "sent",
+        "label": "Sent, waiting for an ACK",
+        "color": "teal"
+      },
+      {
+        "id": "lost",
+        "label": "Lost on the way",
+        "color": "coral"
+      },
+      {
+        "id": "resent",
+        "label": "Sent again",
+        "color": "violet"
+      },
+      {
+        "id": "acked",
+        "label": "Acknowledged and freed",
+        "color": "slate",
+        "outline": true
+      }
+    ],
+    "slots": 8,
+    "transcript": "server"
+  },
+  "nodes": [
+    {
+      "id": "app",
+      "label": "App",
+      "icon": "Build",
+      "place": "left",
+      "detail": "A program writing a file to a connected TCP socket. Each column is one segment of the file, about 1,400 bytes."
+    },
+    {
+      "id": "socket",
+      "label": "Socket",
+      "icon": "Queue",
+      "place": "stack",
+      "layer": 4,
+      "detail": "The kernel's send buffer for this connection. It keeps every byte until the other side acknowledges it, in case it has to be sent again."
+    },
+    {
+      "id": "tcp",
+      "label": "TCP",
+      "icon": "Orchestrator",
+      "place": "stack",
+      "layer": 3,
+      "detail": "Cuts the stream into segments with sequence numbers, limits how many are in flight to its window, and resends what the receiver reports missing."
+    },
+    {
+      "id": "ip",
+      "label": "IP",
+      "icon": "Web",
+      "place": "stack",
+      "layer": 2,
+      "detail": "Adds source and destination addresses to each segment and picks the next hop from the route table."
+    },
+    {
+      "id": "nic",
+      "label": "NIC driver",
+      "icon": "Deploy",
+      "place": "stack",
+      "layer": 1,
+      "detail": "Wraps each packet in an Ethernet frame and hands it to the network card through the transmit ring."
+    },
+    {
+      "id": "routes",
+      "label": "Route table",
+      "kind": "table",
+      "header": [
+        "to",
+        "via"
+      ],
+      "place": "front",
+      "detail": "Where packets for each destination go next. This host sends anything outside its own network to the default gateway."
+    },
+    {
+      "id": "ring",
+      "label": "TX ring",
+      "place": "pool",
+      "detail": "Slots of memory shared with the network card. The driver fills a slot, the card sends the frame and marks the slot free again."
+    },
+    {
+      "id": "server",
+      "label": "Server",
+      "icon": "Papers",
+      "place": "right",
+      "detail": "The receiving host. It acknowledges data in order, so after a gap every ACK repeats the first sequence number it is still missing."
+    }
+  ],
+  "steps": [
+    {
+      "phase": "Write",
+      "text": "The app writes 10 segments of a file to the socket. The kernel copies them into the send buffer and the write returns.",
+      "links": [
+        [
+          "app",
+          "socket"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            0,
+            9
+          ],
+          "layers": [
+            4,
+            4
+          ],
+          "state": "queued"
+        }
+      ],
+      "rows": {
+        "routes": [
+          [
+            "10.0.0/24",
+            "eth0"
+          ],
+          [
+            "default",
+            "10.0.0.1"
+          ]
+        ]
+      }
+    },
+    {
+      "phase": "Segment",
+      "text": "TCP's window allows 4 segments in flight. It numbers segments 0 to 3, and each one moves down through IP and the driver.",
+      "links": [
+        [
+          "socket",
+          "tcp"
+        ],
+        [
+          "tcp",
+          "ip"
+        ],
+        [
+          "ip",
+          "nic"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            0,
+            3
+          ],
+          "layers": [
+            1,
+            3
+          ],
+          "state": "sent"
+        }
+      ],
+      "fill": "down"
+    },
+    {
+      "phase": "Route",
+      "text": "IP checks the route table. The server is outside the local network, so every packet goes to the default gateway.",
+      "links": [
+        [
+          "ip",
+          "routes"
+        ]
+      ],
+      "focus": [
+        0,
+        3
+      ]
+    },
+    {
+      "phase": "Transmit",
+      "text": "The driver puts the 4 frames in the transmit ring, and the network card sends them onto the wire.",
+      "links": [
+        [
+          "nic",
+          "ring"
+        ]
+      ],
+      "paint": [
+        {
+          "slots": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "state": "sent",
+          "tags": [
+            "s0",
+            "s1",
+            "s2",
+            "s3"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "Loss",
+      "text": "Frames 0, 1 and 3 reach the server. A busy switch drops frame 2.",
+      "links": [
+        [
+          "ring",
+          "server"
+        ]
+      ],
+      "paint": [
+        {
+          "base": [
+            0,
+            1
+          ],
+          "state": "sent"
+        },
+        {
+          "base": [
+            2,
+            2
+          ],
+          "state": "lost"
+        },
+        {
+          "base": [
+            3,
+            3
+          ],
+          "state": "sent"
+        }
+      ],
+      "say": "0–1"
+    },
+    {
+      "phase": "ACK",
+      "text": "The server acknowledges segments 0 and 1. TCP frees them from the send buffer, and the window slides on to segments 4 and 5.",
+      "links": [
+        [
+          "server",
+          "tcp"
+        ],
+        [
+          "tcp",
+          "socket"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            0,
+            1
+          ],
+          "state": "acked"
+        },
+        {
+          "slots": [
+            0,
+            1
+          ],
+          "state": "clear"
+        }
+      ]
+    },
+    {
+      "phase": "Segment",
+      "text": "Segments 4 and 5 go down the stack and out through the ring.",
+      "links": [
+        [
+          "tcp",
+          "ip"
+        ],
+        [
+          "ip",
+          "nic"
+        ],
+        [
+          "nic",
+          "ring"
+        ],
+        [
+          "ring",
+          "server"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            4,
+            5
+          ],
+          "layers": [
+            1,
+            3
+          ],
+          "state": "sent"
+        },
+        {
+          "slots": [
+            0,
+            1
+          ],
+          "state": "sent",
+          "tags": [
+            "s4",
+            "s5"
+          ]
+        },
+        {
+          "base": [
+            4,
+            5
+          ],
+          "state": "sent"
+        }
+      ],
+      "fill": "down"
+    },
+    {
+      "phase": "Duplicate ACKs",
+      "text": "Segments 3, 4 and 5 arrive, but each ACK still asks for segment 2. Three duplicate ACKs tell TCP that segment 2 was lost.",
+      "links": [
+        [
+          "server",
+          "tcp"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            2,
+            2
+          ],
+          "layers": [
+            1,
+            3
+          ],
+          "state": "lost"
+        }
+      ],
+      "pulse": [
+        2,
+        2
+      ]
+    },
+    {
+      "phase": "Fast retransmit",
+      "text": "TCP sends segment 2 again straight away, without waiting for its timer, and halves its window.",
+      "links": [
+        [
+          "tcp",
+          "ip"
+        ],
+        [
+          "ip",
+          "nic"
+        ],
+        [
+          "nic",
+          "ring"
+        ],
+        [
+          "ring",
+          "server"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            2,
+            2
+          ],
+          "layers": [
+            1,
+            3
+          ],
+          "state": "resent"
+        },
+        {
+          "slots": [
+            2
+          ],
+          "state": "resent",
+          "tags": [
+            "s2"
+          ]
+        },
+        {
+          "base": [
+            2,
+            2
+          ],
+          "state": "resent"
+        }
+      ],
+      "fill": "down"
+    },
+    {
+      "phase": "ACK",
+      "text": "With the gap filled, the server acknowledges everything up to segment 5 at once. The send buffer and the ring free those slots.",
+      "links": [
+        [
+          "server",
+          "tcp"
+        ],
+        [
+          "tcp",
+          "socket"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            2,
+            5
+          ],
+          "state": "acked"
+        },
+        {
+          "slots": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "state": "clear"
+        }
+      ],
+      "say": "2–5"
+    },
+    {
+      "phase": "Segment",
+      "text": "The window grows again. Segments 6 to 9 go down the stack and out together.",
+      "links": [
+        [
+          "socket",
+          "tcp"
+        ],
+        [
+          "tcp",
+          "ip"
+        ],
+        [
+          "ip",
+          "nic"
+        ],
+        [
+          "nic",
+          "ring"
+        ],
+        [
+          "ring",
+          "server"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            6,
+            9
+          ],
+          "layers": [
+            1,
+            3
+          ],
+          "state": "sent"
+        },
+        {
+          "slots": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "state": "sent",
+          "tags": [
+            "s6",
+            "s7",
+            "s8",
+            "s9"
+          ]
+        },
+        {
+          "base": [
+            6,
+            9
+          ],
+          "state": "sent"
+        }
+      ],
+      "fill": "down"
+    },
+    {
+      "phase": "Done",
+      "text": "The last ACK covers segment 9. The whole file has arrived in order, and the socket's buffer is empty again.",
+      "links": [
+        [
+          "server",
+          "tcp"
+        ],
+        [
+          "tcp",
+          "socket"
+        ],
+        [
+          "socket",
+          "app"
+        ]
+      ],
+      "paint": [
+        {
+          "cells": [
+            6,
+            9
+          ],
+          "state": "acked"
+        },
+        {
+          "slots": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "state": "clear"
+        }
+      ],
+      "say": "6–9"
+    }
+  ]
+}

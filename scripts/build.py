@@ -2,14 +2,13 @@
 import argparse
 import json
 from pathlib import Path
-import sys
+import subprocess
 from urllib.parse import urlsplit
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills/animate-system"
-sys.path.insert(0, str(SKILL / "scripts"))
-from render import render
+RENDER = SKILL / "scripts/render.mjs"
 
 
 def public_url(value):
@@ -33,8 +32,9 @@ def build(out, mcp_url=None, terms_url=None, demo_url=None):
     manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
     settings = manifest["extensions"]["com.openai"]
     interface = settings["interface"]
-    files = ["SKILL.md", "scripts/render.py", "agents/openai.yaml", "assets/viewer.html",
-             "assets/viewer.js", "assets/three.js", "assets/three-LICENSE.txt"]
+    files = ["SKILL.md", "scripts/render.mjs", "agents/openai.yaml", "assets/viewer.html",
+             "assets/viewer.js", "assets/three.js", "assets/three-LICENSE.txt",
+             "scripts/zod-LICENSE.txt"]
     skill = {"animate-system/" + name: (SKILL / name).read_bytes() for name in files}
     notices = {name: (ROOT / name).read_bytes() for name in ("LICENSE", "NOTICE")}
     claude_notices = {"animate-system/" + name: content for name, content in notices.items()}
@@ -67,8 +67,10 @@ def build(out, mcp_url=None, terms_url=None, demo_url=None):
         portable["plugin.json"] = json.dumps(manifest, indent=2)
         write_zip(out / "schematics-mcp.zip", portable)
     for source in sorted((ROOT / "examples").glob("*.json")):
-        doc = render(json.loads(source.read_text(encoding="utf-8")))
-        (out / source.with_suffix(".html").name).write_text(doc, encoding="utf-8")
+        result = subprocess.run(["node", RENDER, source, out / source.with_suffix(".html").name, "--force"],
+                                capture_output=True, text=True)
+        if result.returncode:
+            raise ValueError(f"{source.name}: {result.stderr.strip()}")
 
 
 if __name__ == "__main__":

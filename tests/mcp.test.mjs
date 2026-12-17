@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { build } from "esbuild";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -58,4 +63,110 @@ test("Reject unexpected browser origins and oversized input", async () => {
   }));
   assert.equal((await send("{}", { origin: "https://example.org" })).status, 403);
   assert.equal((await send("a".repeat(131073))).status, 413);
+});
+
+test("Layered scenes render, edit and replay", async t => {
+  const transport = new StreamableHTTPClientTransport(endpoint, process.env.TEST_MCP_URL ? {} : {
+    fetch: async (url, init) => worker.fetch(new Request(url, init))
+  });
+  const client = new Client({ name: "schematics-test", version: "1" });
+  await client.connect(transport);
+  t.after(() => client.close());
+  const stack = JSON.parse(await readFile("examples/kv-cache.json", "utf8"));
+  const call = (name, args) => client.callTool({ name, arguments: { scene: stack, ...args } });
+  assert.deepEqual((await call("render_diagram")).structuredContent.scene, stack);
+  const renamed = await call("update_scene", { node: "pool", label: "Free blocks" });
+  assert.equal(renamed.structuredContent.scene.nodes.find(n => n.id === "pool").label, "Free blocks");
+  const replay = await call("simulate_scenario", { first: 15, last: 16, retries: 1 });
+  const steps = replay.structuredContent.scene.steps;
+  assert.equal(steps.length, stack.steps.length + 2);
+  assert.deepEqual(steps[16].paint, stack.steps[14].paint);
+  const broken = structuredClone(stack);
+  broken.steps[0].paint = [{ cells: [0, 3], state: "unknown" }];
+  assert.equal((await call("render_diagram", { scene: broken })).isError, true);
+});
+
+test("The offline renderer validates, normalizes and embeds scenes", async () => {
+  const { validate, render } = await import("../skills/animate-system/scripts/render.mjs");
+  const { outputFiles } = await build({
+    entryPoints: ["server/scene.ts"], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent"
+  });
+  const { diagram, normalize } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64"));
+  const assets = new URL("../skills/animate-system/assets/", import.meta.url);
+  const load = async name => JSON.parse(await readFile(`examples/${name}.json`, "utf8"));
+  for (const name of ["agents", "prefill", "kv-cache", "network"]) {
+    const example = await load(name);
+    const html = render(example, assets);
+    const embedded = JSON.parse(html.match(/id="data">(.*?)<\/script>/s)[1]);
+    assert.deepEqual(embedded, normalize(diagram.parse(example)), name);
+  }
+
+  // Hub scenes: parallel links, a repeated round trip, and the same output as before layouts.
+  const hub = validate(scene);
+  assert.deepEqual(Object.keys(hub), ["title", "nodes", "edges", "steps"]);
+  assert.ok(hub.steps.every(step => Object.keys(step).join() === "text,active"));
+  assert.equal(hub.steps[3].active.length, 2);
+  assert.deepEqual(hub.steps[3].active, hub.steps[7].active);
+  for (const links of [[["issue", "unknown"]], [["issue", "issue"]], [], [["lead", "issue"], ["lead", "issue"]]]) {
+    assert.throws(() => validate({ ...scene, steps: [{ text: "Bad", links }] }), undefined, JSON.stringify(links));
+  }
+  const twins = structuredClone(scene);
+  twins.nodes[0].id = "worker";
+  assert.throws(() => validate(twins));
+
+  // Scene text is data: it can't close the script tag or expand a template slot.
+  const hostile = { ...scene, title: "</script><script>alert(1)</script>@@APP@@" };
+  const html = render(hostile, assets);
+  assert.ok(!html.includes("<script>alert"));
+  assert.ok(html.includes("\\u003c/script>"));
+  assert.ok(html.includes("@@APP@@"));
+
+  // Layered scenes: defaults and broken scenes.
+  const kv = validate(await load("kv-cache"));
+  assert.deepEqual(kv.stack.lanes, ["K", "V"]);
+  assert.equal(kv.stack.group, 4);
+  assert.ok(kv.steps.some(step => step.blocked.length));
+  const base = await load("network");
+  const cases = [
+    s => s.steps[0].paint[0].state = "unknown", s => s.steps[0].paint[0].base = [0, 1],
+    s => s.steps[0].paint[0].cells = [0, 10], s => s.steps[0].paint[0].layers = [1, 5],
+    s => s.nodes[0].layer = 1, s => s.nodes[5].place = "stack", s => s.nodes[1].layer = 3,
+    s => s.nodes.push(...[0, 1].map(i => ({ id: "x" + i, label: "X", detail: "X", place: "front" }))),
+    s => delete s.stack.transcript, s => s.steps[0].rows = { app: [["a"]] },
+    s => s.steps[0].links[0].push("stuck"), s => delete s.stack.slots,
+    s => s.stack.states.push({ id: "clear", label: "Clear", color: "blue" }), s => s.steps[0].exit = 10,
+    s => s.stack.groupLabel = "page", s => s.layout = "grid"
+  ];
+  cases.forEach((change, index) => {
+    const broken = structuredClone(base);
+    change(broken);
+    assert.throws(() => validate(broken), undefined, `case ${index}`);
+  });
+});
+
+test("The offline renderer's command line", () => {
+  const cli = (...args) => execFileSync("node", ["skills/animate-system/scripts/render.mjs", ...args], { encoding: "utf8", stdio: "pipe" });
+  assert.equal(cli("examples/network.json", "--check").trim(), "Valid scene");
+  assert.throws(() => cli("examples/network.json", "out.txt"), /\.html output/);
+  assert.throws(() => cli("examples/network.json"), /\.html output/);
+});
+
+test("The offline renderer ships Zod's license notice", () => {
+  assert.equal(readFileSync("skills/animate-system/scripts/zod-LICENSE.txt", "utf8"),
+    readFileSync("node_modules/zod/LICENSE", "utf8"));
+  assert.match(readFileSync("skills/animate-system/scripts/render.mjs", "utf8"), /zod-LICENSE\.txt/);
+});
+
+test("The offline renderer runs through symlinked paths", t => {
+  // A symlinked skill directory, and a symlinked temporary directory like macOS's /var.
+  const real = mkdtempSync(join(tmpdir(), "schematics-"));
+  t.after(() => rmSync(real, { recursive: true, force: true }));
+  mkdirSync(join(real, "out"));
+  symlinkSync(resolve("skills/animate-system"), join(real, "skill"), "dir");
+  symlinkSync(join(real, "out"), join(real, "linked"), "dir");
+  const output = join(real, "linked", "network.html");
+  const printed = execFileSync("node", [join(real, "skill", "scripts", "render.mjs"), "examples/network.json", output],
+    { encoding: "utf8", stdio: "pipe" });
+  assert.equal(printed.trim(), output);
+  assert.match(readFileSync(join(real, "out", "network.html"), "utf8"), /<script type="application\/json" id="data">/);
 });

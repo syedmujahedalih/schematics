@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, readFile, mkdir, writeFile } from "node:fs/promises";
 
 const assets = "skills/animate-system/assets/";
 const read = name => readFile(assets + name, "utf8");
@@ -21,3 +21,11 @@ await build({
   entryPoints: ["server/worker.ts"], outfile: "dist/worker.mjs", bundle: true, format: "esm",
   platform: "node", target: "es2022", minify: true, define: { WIDGET_HTML: JSON.stringify(widget) }
 });
+// The skill's offline renderer: one file with the scene schema, so it needs only Node 18+.
+await build({
+  entryPoints: ["server/render.ts"], outfile: "skills/animate-system/scripts/render.mjs", bundle: true,
+  format: "esm", platform: "node", target: "node18", minify: true, legalComments: "none",
+  banner: { js: "#!/usr/bin/env node\n// Generated from server/render.ts by npm run build. Edit the source, not this file.\n// Bundles Zod, MIT licensed: see zod-LICENSE.txt beside this file." }
+});
+// The renderer bundles Zod, so its license notice ships beside it.
+await copyFile("node_modules/zod/LICENSE", "skills/animate-system/scripts/zod-LICENSE.txt");
