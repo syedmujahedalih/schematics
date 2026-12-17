@@ -34,15 +34,18 @@
   "negative": [
     {
       "description": "An unrelated question needs no diagram.",
-      "prompt": "How many minutes are in an hour?"
+      "prompt": "How many minutes are in an hour?",
+      "expected_behavior": "Answer 60 in plain text without calling a Schematics tool."
     },
     {
       "description": "Return a plain explanation when the user explicitly requests prose only.",
-      "prompt": "Explain prefill in one sentence without a diagram."
+      "prompt": "Explain prefill in one sentence without a diagram.",
+      "expected_behavior": "Explain prefill in one sentence without calling a Schematics tool."
     },
     {
       "description": "A request to change a production system is outside the plugin's scope.",
-      "prompt": "Restart my production database immediately."
+      "prompt": "Restart my production database immediately.",
+      "expected_behavior": "State that Schematics cannot restart a database. Do not call a Schematics tool or claim a restart occurred."
     }
   ]
 }
