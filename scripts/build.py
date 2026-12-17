@@ -33,7 +33,8 @@ def build(out, mcp_url=None, terms_url=None, demo_url=None):
     settings = manifest["extensions"]["com.openai"]
     interface = settings["interface"]
     files = ["SKILL.md", "scripts/render.mjs", "agents/openai.yaml", "assets/viewer.html",
-             "assets/viewer.js", "assets/three.js", "assets/three-LICENSE.txt"]
+             "assets/viewer.js", "assets/three.js", "assets/three-LICENSE.txt",
+             "scripts/zod-LICENSE.txt"]
     skill = {"animate-system/" + name: (SKILL / name).read_bytes() for name in files}
     notices = {name: (ROOT / name).read_bytes() for name in ("LICENSE", "NOTICE")}
     claude_notices = {"animate-system/" + name: content for name, content in notices.items()}

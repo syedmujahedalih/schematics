@@ -103,7 +103,10 @@ function stackFit(tilt){
  let x0=1e9,x1=-1e9,u0=1e9,u1=-1e9;
  for(const [x,y,z] of FIT){const X=x*CA+z*SA,Z=-x*SA+z*CA,u=y*Math.cos(tilt)-Z*sin(tilt);x0=min(x0,X);x1=max(x1,X);u0=min(u0,u);u1=max(u1,u)}
  const room=legend?legend.offsetHeight+4:0;
- const fit=min(1.05,((H-room)*.5-10)/(unit*(u1-u0)*.5),(W*.5-6)/(unit*(x1-x0)*.5));
+ // Leave room at the sides for half of the widest floor label, so a component at the edge
+ // can still have its label next to it on a narrow screen.
+ const side=max(6,...nodes.map((n,i)=>['left','right','front'].includes(data.nodes[i].place)?(n.labelWidth||70)/2-18:0));
+ const fit=min(1.05,((H-room)*.5-10)/(unit*(u1-u0)*.5),(W*.5-side)/(unit*(x1-x0)*.5));
  return {fit,ox:-fit*(x0+x1)/2,oy:-fit*(u0+u1)/2+room/2/unit};
 }
 
@@ -592,6 +595,12 @@ function drawNode(n,i){
  n.x=o[0];n.y=(o[1]+normal[1])/2;n.r=unit*r*.80+(normal[1]-o[1])*.48;
 }
 
+// Other places for a crowded label within about twice the usual distance, nearest first.
+const near=(d,h)=>{
+ const out=[];
+ for(let dy=-2*d;dy<=2*d;dy+=d/3)for(let dx=-2*h;dx<=2*h;dx+=h/2)if(abs(dy)>=d*.6||abs(dx)>=h+d)out.push([dx,dy]);
+ return out.sort((a,b)=>Math.hypot(a[0]*.5,a[1])-Math.hypot(b[0]*.5,b[1]));
+};
 function updateLabels(){
  const rects=[],LB=H-15-(legend?legend.offsetHeight+4:0);
  // A layered scene places the labels pinned to its layer blocks first.
@@ -604,12 +613,25 @@ function updateLabels(){
   x=clamp(x,width/2+3,W-width/2-3);y=clamp(y,15,LB);
   // A component can keep a smaller area for labels to avoid than the one that takes clicks.
   const collides=()=>!core&&!pin&&(nodes.some(o=>{const q=o.keep||o;return o!==n&&Math.hypot(max(abs(x-q.x)-width/2,0),max(abs(y-q.y)-12,0))<q.r+3})||rects.some(r=>abs(r.x-x)<(width+r.width)*.5&&abs(r.y-y)<height));
+  let crowded=false;
   if(pin){x=pin[0];y=pin[1]}
   else if(stk){
-   // Try below, above, beside, then shifted sideways, and keep the first free place.
+   // Try below, above, beside and shifted sideways, then the nearest other free place that
+   // sits closer to this component than to any other, so the label can't be misread.
    const d=n.r+17,sx=n.r+9+width/2,h=width/2,tries=[[0,d],[0,-d],[-sx,0],[sx,0],[-h,d],[h,d],[-h,-d],[h,-d]];
-   for(const [dx,dy] of tries){x=clamp(n.x+dx,width/2+3,W-width/2-3);y=clamp(n.y+dy,15,LB);if(!collides())break}
-   if(collides()){x=clamp(n.x,width/2+3,W-width/2-3);y=clamp(n.y+d,15,LB)}
+   // With no free place, a component still keeps a visible label and its tap target: it
+   // goes where it covers the least of the other labels without covering a component.
+   const own=()=>nodes.every(o=>o===n||Math.hypot(x-o.x,y-o.y)>Math.hypot(x-n.x,y-n.y));
+   const hits=()=>nodes.some(o=>{const q=o.keep||o;return o!==n&&Math.hypot(max(abs(x-q.x)-width/2,0),max(abs(y-q.y)-12,0))<q.r+3});
+   const cover=()=>rects.reduce((a,r)=>a+max(0,(width+r.width)*.5-abs(r.x-x))*max(0,height-abs(r.y-y)),0);
+   const spots=[...tries,...near(d,h)];
+   let best=null,least=1e9;
+   for(const [k,[dx,dy]] of spots.entries()){
+    x=clamp(n.x+dx,width/2+3,W-width/2-3);y=clamp(n.y+dy,15,LB);
+    if(!collides()&&(k<tries.length||own())){best=null;least=-1;break}
+    if(!hits()&&own()&&cover()<least){least=cover();best=[x,y]}
+   }
+   if(least>=0){[x,y]=best||[clamp(n.x,width/2+3,W-width/2-3),clamp(n.y+d,15,LB)];crowded=!!best}
   }
   else{
    if(collides()) y=clamp(2*n.y-y,15,LB);
@@ -618,7 +640,7 @@ function updateLabels(){
     y=clamp(n.y,15,LB);
    }
   }
-  const hide=!core&&collides()||transition<.52;
+  const hide=!core&&!crowded&&collides()||transition<.52;
   btn.classList.toggle('minor',hide);btn.style.pointerEvents=hide?'none':'auto';
   if(!hide)rects.push({x,y,width});
   btn.style.left=x.toFixed(1)+'px';btn.style.top=y.toFixed(1)+'px';

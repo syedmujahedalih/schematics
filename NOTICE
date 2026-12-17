@@ -3,4 +3,6 @@ skill, and documentation. The Schematics logo and reviewer walkthrough video
 are excluded from that license.
 
 Third-party components retain their own licenses. The bundled Three.js code
-carries the notice in three-LICENSE.txt alongside the library.
+carries the notice in three-LICENSE.txt alongside the library. The offline
+renderer, scripts/render.mjs, bundles Zod, whose notice is in zod-LICENSE.txt
+alongside it.

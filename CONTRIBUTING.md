@@ -74,7 +74,7 @@ node skills/animate-system/scripts/render.mjs examples/agents.json my-trace.html
 npm test
 ```
 
-`npm run build` generates `render.mjs` from `server/render.ts` and the schema, so commit it after changing either. The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components, or 2–12 in a layered scene, and up to 40 steps. It draws directed workflows, not quantitative charts.
+`npm run build` generates `render.mjs` from `server/render.ts` and the schema, and copies Zod's license notice beside it as `zod-LICENSE.txt`, because the renderer bundles Zod. Commit both after changing the renderer, the schema or the Zod version. The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components, or 2–12 in a layered scene, and up to 40 steps. It draws directed workflows, not quantitative charts.
 
 ## Deploy to Cloudflare
 

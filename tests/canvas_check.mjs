@@ -15,7 +15,9 @@ import { createCanvas, Path2D } from "@napi-rs/canvas";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ASSETS = path.join(ROOT, "skills/animate-system/assets");
-const SIZES = [[980, 568], [375, 290]];
+// Desktop, the chat widget on a 375 px phone, and the saved page on the same phone, whose
+// margins leave 343 px for the diagram.
+const SIZES = [[980, 568], [375, 290], [343, 290]];
 const measure = createCanvas(4, 4).getContext("2d");
 
 class ClassList {

@@ -46,7 +46,16 @@ function main(argv: string[]) {
   console.log(output);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Compare real paths, so a symlinked skill directory or temporary directory still runs.
+const invoked = (path: string | undefined) => {
+  try {
+    return !!path && realpathSync(resolve(path)) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+
+if (invoked(process.argv[1])) {
   try {
     main(process.argv.slice(2));
   } catch (error) {

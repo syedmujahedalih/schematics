@@ -25,6 +25,8 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(server["type"], "streamable-http")
                 self.assertIn("skills/animate-system/SKILL.md", archive.namelist())
                 self.assertIn("skills/animate-system/assets/three-LICENSE.txt", archive.namelist())
+                self.assertIn("Permission is hereby granted",
+                              archive.read("skills/animate-system/scripts/zod-LICENSE.txt").decode())
                 for notice in ("LICENSE", "NOTICE"):
                     self.assertEqual(archive.read(notice), (ROOT / notice).read_bytes())
                 manifest = json.loads(archive.read("plugin.json"))
@@ -48,6 +50,10 @@ class PluginTests(unittest.TestCase):
                     for notice in ("LICENSE", "NOTICE"):
                         self.assertEqual(archive.read(notice_prefix + notice), (ROOT / notice).read_bytes())
                     self.assertIn(prefix + "animate-system/assets/three-LICENSE.txt", archive.namelist())
+                    # The renderer bundles Zod, so Zod's copyright and permission notice ships with it.
+                    zod = archive.read(prefix + "animate-system/scripts/zod-LICENSE.txt").decode()
+                    self.assertIn("Copyright (c)", zod)
+                    self.assertIn("Permission is hereby granted", zod)
                     self.assertEqual("plugin.json" in archive.namelist(), client=="chatgpt")
                     if client == "chatgpt":
                         manifest = json.loads(archive.read("plugin.json"))

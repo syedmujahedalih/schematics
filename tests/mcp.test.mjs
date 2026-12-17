@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { build } from "esbuild";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -146,4 +149,24 @@ test("The offline renderer's command line", () => {
   assert.equal(cli("examples/network.json", "--check").trim(), "Valid scene");
   assert.throws(() => cli("examples/network.json", "out.txt"), /\.html output/);
   assert.throws(() => cli("examples/network.json"), /\.html output/);
+});
+
+test("The offline renderer ships Zod's license notice", () => {
+  assert.equal(readFileSync("skills/animate-system/scripts/zod-LICENSE.txt", "utf8"),
+    readFileSync("node_modules/zod/LICENSE", "utf8"));
+  assert.match(readFileSync("skills/animate-system/scripts/render.mjs", "utf8"), /zod-LICENSE\.txt/);
+});
+
+test("The offline renderer runs through symlinked paths", t => {
+  // A symlinked skill directory, and a symlinked temporary directory like macOS's /var.
+  const real = mkdtempSync(join(tmpdir(), "schematics-"));
+  t.after(() => rmSync(real, { recursive: true, force: true }));
+  mkdirSync(join(real, "out"));
+  symlinkSync(resolve("skills/animate-system"), join(real, "skill"), "dir");
+  symlinkSync(join(real, "out"), join(real, "linked"), "dir");
+  const output = join(real, "linked", "network.html");
+  const printed = execFileSync("node", [join(real, "skill", "scripts", "render.mjs"), "examples/network.json", output],
+    { encoding: "utf8", stdio: "pipe" });
+  assert.equal(printed.trim(), output);
+  assert.match(readFileSync(join(real, "out", "network.html"), "utf8"), /<script type="application\/json" id="data">/);
 });
