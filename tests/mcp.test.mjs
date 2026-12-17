@@ -72,6 +72,16 @@ test("Layered scenes render, edit and replay", async t => {
   const client = new Client({ name: "schematics-test", version: "1" });
   await client.connect(transport);
   t.after(() => client.close());
+  const { tools } = await client.listTools();
+  for (const tool of tools) {
+    for (const schema of [tool.inputSchema, tool.outputSchema]) {
+      const layered = schema.properties.scene.anyOf.find(scene => scene.properties.layout?.const === "stack");
+      const link = layered.properties.steps.items.properties.links.items;
+      assert.equal(link.items.type, "string", `${tool.name} publishes a portable link schema`);
+      assert.equal(link.minItems, 2);
+      assert.equal(link.maxItems, 3);
+    }
+  }
   const stack = JSON.parse(await readFile("examples/kv-cache.json", "utf8"));
   const call = (name, args) => client.callTool({ name, arguments: { scene: stack, ...args } });
   assert.deepEqual((await call("render_diagram")).structuredContent.scene, stack);
@@ -83,6 +93,8 @@ test("Layered scenes render, edit and replay", async t => {
   assert.deepEqual(steps[16].paint, stack.steps[14].paint);
   const broken = structuredClone(stack);
   broken.steps[0].paint = [{ cells: [0, 3], state: "unknown" }];
+  assert.equal((await call("render_diagram", { scene: broken })).isError, true);
+  broken.steps[0] = { ...stack.steps[0], links: [[...stack.steps[0].links[0], "waiting"]] };
   assert.equal((await call("render_diagram", { scene: broken })).isError, true);
 });
 
