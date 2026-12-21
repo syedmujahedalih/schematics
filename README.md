@@ -8,6 +8,8 @@ Schematics turns a system description into an animated technical diagram. Rotate
 
 *The bundled inference example, paused on the KV cache write.*
 
+Layered diagrams show stages, branches, and merges in 3D. Matrix annotations become sampled grids shaped by their row and column counts. Use the view switcher to change perspective while keeping the current step. See the [LoRA example](examples/lora.json).
+
 ## What to visualize
 
 - **LLM inference.** Trace a request through disaggregated prefill and decode, including the KV cache handoff and continuous batching.

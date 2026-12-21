@@ -5,12 +5,14 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.16"
+    "node": ">=22.19.0"
   },
   "scripts": {
-    "build": "node server/build.mjs",
+    "build": "node --experimental-strip-types server/build.ts",
+    "package": "node --experimental-strip-types scripts/build.ts",
     "check": "npm run build && tsc --noEmit",
-    "test": "npm run check && node --test tests/mcp.test.mjs && python3 -m unittest discover -s tests",
+    "test": "npm run check && node --experimental-strip-types --test tests/*.test.ts",
+    "test:browser": "npm run build && node --experimental-strip-types --test tests/browser.ts",
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy"
   },
@@ -18,8 +20,15 @@
     "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "1.32.2",
     "esbuild": "0.27.7",
+    "three": "0.180.0",
     "typescript": "5.9.3",
     "wrangler": "4.173.1",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.180.0",
+    "fflate": "^0.8.4",
+    "playwright": "^1.66.1"
   }
 }

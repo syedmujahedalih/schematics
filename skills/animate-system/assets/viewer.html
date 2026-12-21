@@ -20,19 +20,45 @@
   --accent-text:light-dark(#fff,#071518);
   --focus:light-dark(#265b9a,#9fcaff);
 }
-*{box-sizing:border-box}body{background:var(--page);color:var(--text);margin:0;font:16px/1.5 system-ui,sans-serif}main{max-width:940px;margin:auto;padding:clamp(16px,4vw,42px)}header,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer{justify-content:space-between}small,#status{font:12px monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(24px,4vw,36px);line-height:1.15;letter-spacing:-.04em;margin:18px 0 0;overflow-wrap:anywhere}
-#space{position:relative;height:clamp(290px,min(69vw,58vh),580px);background:radial-gradient(ellipse,var(--stage),transparent 72%)}canvas{width:100%;height:100%;touch-action:none;cursor:grab}button{background:var(--button);color:var(--button-text);border:1px solid var(--border);border-radius:8px;padding:9px 13px;cursor:pointer;font:500 14px system-ui}button:hover,button:focus-visible,.node[aria-pressed=true]{border-color:var(--accent);color:var(--text)}button:focus-visible,canvas:focus-visible{outline:2px solid var(--focus)}
+*{box-sizing:border-box}body{background:var(--page);color:var(--text);margin:0;font:16px/1.5 system-ui,sans-serif}main{max-width:940px;max-height:var(--host-height,none);overflow-y:auto;margin:auto;padding:clamp(16px,4vw,42px)}header,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer{justify-content:space-between}small,#status{font:12px monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(24px,4vw,36px);line-height:1.15;letter-spacing:-.04em;margin:18px 0 0;overflow-wrap:anywhere}
+#space{position:relative;height:min(clamp(180px,64vw,520px),max(120px,calc(var(--host-height,900px) - 270px)));background:radial-gradient(ellipse,var(--stage),transparent 72%)}canvas{width:100%;height:100%;touch-action:none;cursor:grab}button,select{background:var(--button);color:var(--button-text);border:1px solid var(--border);border-radius:8px;padding:9px 13px;cursor:pointer;font:500 14px system-ui}button:hover,button:focus-visible,.node[aria-pressed=true]{border-color:var(--accent);color:var(--text)}button:focus-visible,canvas:focus-visible{outline:2px solid var(--focus)}
 .node{position:absolute;transform:translate(-50%,-50%);padding:4px 8px;font:clamp(10px,1.5vw,13px) monospace;white-space:nowrap;background:var(--label);border-radius:5px}.minor:not(:focus-visible){opacity:0}.node:focus-visible{z-index:3}.node[data-core],.node.active{color:var(--accent);border-color:var(--accent-border)}
 section{border-top:1px solid var(--divider);padding-top:18px}p{margin:8px 0 18px;min-height:3em;overflow-wrap:anywhere}#play{background:var(--accent);color:var(--accent-text);min-width:82px}#steps{flex:1;display:flex;gap:3px}#steps button{flex:1;border:none;background:linear-gradient(var(--border),var(--border)) center/100% 4px no-repeat;padding:0;height:32px;min-width:2px}#steps button[aria-current=true],#steps button:hover{background-image:linear-gradient(var(--accent),var(--accent))}
 footer{color:var(--muted);font-size:13px;margin-top:18px}footer button,header button{font-size:12px;background:transparent}
-@media(max-width:550px){#steps{flex-basis:100%}p{min-height:4.5em;font-size:15px}.node{padding:3px 4px}}
+#trace-pickers{display:none;width:100%;gap:8px;flex-wrap:wrap}
+#trace-pickers label{min-width:0;flex:1 1 120px;font-size:13px;color:var(--muted)}
+#trace-pickers select{display:block;width:100%;min-width:0;max-width:100%;text-overflow:ellipsis;overflow:hidden;min-height:44px;margin-top:4px;font-size:16px}
+@media(max-width:550px),(pointer:coarse){
+  #steps{display:none}#trace-pickers{display:flex}nav>button,header>button{min-height:44px;min-width:44px}
+  p{min-height:3.5em;font-size:15px}.node{padding:3px 4px}
+}
+@media(max-width:360px){#trace-pickers label{flex-basis:100%}}
+[hidden]{display:none!important}
+.view-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header h1{flex:1 1 11rem;min-width:0;margin:0}
+.view-controls #view-control{display:flex;align-items:center;gap:6px}
+.view-controls label{color:var(--muted);font-size:14px}
+.view-controls select{min-height:44px;font-size:16px}
+#layered{position:relative;isolation:isolate;margin-top:10px;background:light-dark(#e6eff0,#15282e);border-radius:10px}
+#space.stack-stage{min-height:290px}
+#layered canvas{position:absolute;inset:0;z-index:-1;touch-action:auto;cursor:auto;pointer-events:none}
+.layer{display:contents}
+.layer button{position:absolute;transform:translateX(-50%);width:max-content;min-height:44px;padding:4px 7px;color:var(--text);background:var(--label);border:1px solid transparent;border-radius:6px;overflow-wrap:anywhere;font-weight:650;font-size:clamp(12px,2vw,14px);line-height:1.2}
+.layer button small{display:block;margin-top:2px;text-transform:none;letter-spacing:normal;font:inherit;font-weight:500;font-size:11px;color:inherit}
+.layer button[data-emphasis="fixed"]{color:var(--focus)}
+.layer button[data-emphasis="adapted"]{color:light-dark(#853d61,#f2b6d4)}
+.layer button.active{border-color:var(--accent-border)}
+.layer button[aria-pressed="true"]{outline:2px solid var(--focus);outline-offset:1px}
 </style>
-<main><header><small>Schematics &nbsp; / &nbsp; System trace</small><button id="reset">Reset view</button></header>
-<h1></h1><div id="space"><canvas tabindex="0" aria-label="Drag or use arrow keys to rotate. Home resets the view."></canvas><div id="labels"></div></div>
+<main><header><h1></h1><div class="view-controls"><div id="view-control" hidden><label for="view">View</label><select id="view"><option value="layered">Layered</option><option value="isometric">Isometric</option></select></div><button id="reset">Reset view</button></div></header>
+<div id="space"><canvas tabindex="0" aria-label="Drag or use arrow keys to rotate. Home resets the view."></canvas><div id="labels"></div></div>
+<div id="layered" hidden><canvas aria-hidden="true"></canvas></div>
 <section><div aria-live="polite"><div id="status"></div><p></p></div>
-<nav><button id="prev" aria-label="Previous step">←</button><button id="play"></button><button id="next" aria-label="Next step">→</button><button id="overview">Overview</button><div id="steps"></div></nav>
+<nav><button id="prev" aria-label="Previous step">←</button><button id="play"></button><button id="next" aria-label="Next step">→</button><button id="overview">Overview</button><div id="steps"></div>
+<div id="trace-pickers">
+<label>Go to step<select id="step-picker"></select></label>
+<label>Inspect component<select id="component-picker"></select></label>
+</div></nav>
 <footer>Drag to rotate · Select a component to inspect it</footer></section></main>
 <script type="application/json" id="data">@@SCENE@@</script>
-<script>/* @@LICENSE@@ */
-@@LIB@@
-</script><script>@@APP@@</script></html>
+<script id="schematics-renderer">@@APP@@</script></html>
