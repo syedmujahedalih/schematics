@@ -6,8 +6,9 @@
     "strict": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "lib": ["ES2022", "DOM"],
     "noEmit": true
   },
-  "include": ["server/**/*.ts"]
+  "include": ["server/**/*.ts", "scripts/**/*.ts", "skills/**/*.ts", "tests/**/*.ts"]
 }

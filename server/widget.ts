@@ -1,10 +1,13 @@
 import { App, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import { diagram, normalize } from "./scene.js";
+import { renderHtml } from "./render-html.js";
 import metadata from "../package.json" with { type: "json" };
 const { version } = metadata;
 
 declare const OFFLINE_TEMPLATE: string;
-declare function mountDiagram(data: ReturnType<typeof normalize>): () => void;
+const exportTemplate = () => OFFLINE_TEMPLATE.replace(
+  "@@APP@@", () => document.getElementById("schematics-renderer")!.textContent ?? ""
+);
 
 const app = new App({ name: "Schematics", version }, {});
 const main = document.querySelector("main")!;
@@ -48,10 +51,9 @@ app.ontoolresult = result => {
     const data = normalize(scene);
     main.hidden = false;
     notice.hidden = true;
-    unmount = mountDiagram(data);
+    unmount = window.mountSchematicsDiagram(data);
     if (app.getHostCapabilities()?.downloadFile) {
-      const encoded = JSON.stringify(data).replaceAll("<", "\\u003c");
-      addDownload("schematics.html", "text/html", OFFLINE_TEMPLATE.replace("@@SCENE@@", () => encoded));
+      addDownload("schematics.html", "text/html", renderHtml(exportTemplate(), data));
       addDownload("schematics.json", "application/json", JSON.stringify(scene, null, 2));
     }
   } catch {
@@ -64,12 +66,20 @@ app.onteardown = async () => {
   unmount?.();
   return {};
 };
-function applyHostTheme(context: ReturnType<App["getHostContext"]>) {
+function applyHostContext() {
+  const context = app.getHostContext();
   if (context?.theme) applyDocumentTheme(context.theme);
+  const dimensions = context?.containerDimensions;
+  const height = dimensions && ("height" in dimensions ? dimensions.height : dimensions.maxHeight);
+  if (typeof height === "number" && Number.isFinite(height) && height > 0) {
+    main.style.setProperty("--host-height", `${height}px`);
+  } else {
+    main.style.removeProperty("--host-height");
+  }
 }
-app.addEventListener("hostcontextchanged", applyHostTheme);
+app.addEventListener("hostcontextchanged", applyHostContext);
 app.connect()
-  .then(() => applyHostTheme(app.getHostContext()))
+  .then(applyHostContext)
   .catch(() => {
     notice.textContent = "Open the diagram in an MCP Apps client or use the offline renderer.";
   });

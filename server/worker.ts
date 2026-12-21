@@ -8,13 +8,14 @@ import metadata from "../package.json" with { type: "json" };
 const { version } = metadata;
 
 declare const WIDGET_HTML: string;
+declare const WIDGET_REVISION: string;
 type ToolRateLimit = {
   limit(options: { key: string; delta: number }): Promise<{ success: boolean }>;
 };
 
 const maxRequestBodySize = 128 * 1024;
 const toolRateWindowSeconds = 60;
-const uri = "ui://schematics/viewer-" + version + ".html";
+const uri = `ui://schematics/viewer-${version}-${WIDGET_REVISION}.html`;
 const mimeType = "text/html;profile=mcp-app";
 const outputSchema = z.object({ scene: diagram });
 const common = {
@@ -45,7 +46,7 @@ function createServer(domain: string) {
   server.registerTool("render_diagram", {
     ...common,
     title: "Render a system diagram",
-    description: "Show a complete diagram with animated steps. Use for a new scene or the final result of an edit. Send only sanitized component descriptions.",
+    description: "Plan and show a 3D diagram from the question. Choose topology for component handoffs, layered for branches and matrix shapes, or stack for changing state across rows and layers. Send only sanitized component descriptions.",
     inputSchema: z.strictObject({ scene: diagram }),
     _meta: { securitySchemes, ui: { resourceUri: uri } }
   }, ({ scene }) => result(scene));

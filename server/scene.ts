@@ -18,10 +18,29 @@ const step = z.strictObject({
     .describe("Directed [from, to] pairs that run concurrently.")
 });
 
+const presentation = z.strictObject({
+  view: z.enum(["layered", "isometric"]).describe("Choose layered for parallel branches, stages, or hierarchies. Choose isometric to emphasize components and handoffs."),
+  layers: z.array(z.array(id).min(1).max(3)).min(2).max(9)
+    .describe("Rows in top-to-bottom order, each listing component IDs from left to right. Include every component once."),
+  annotations: z.array(z.strictObject({
+    node: id,
+    caption: text(44),
+    emphasis: z.enum(["fixed", "adapted"]).optional(),
+    matrices: z.array(z.strictObject({
+      label: text(8),
+      rows: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+      columns: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
+    })).min(1).max(2).optional()
+      .describe("Supply matrix shapes when they explain an operation. Use stated dimensions or identify an illustrative size in the narration.")
+  })).max(9).optional()
+});
+
 export const hubDiagram = z.strictObject({
   title: text(80),
   nodes: z.array(node).min(2).max(9).describe("First node is central, others clockwise from left."),
-  steps: z.array(step).min(1).max(40)
+  steps: z.array(step).min(1).max(40),
+  presentation: presentation.optional()
+    .describe("Choose the view and meaningful geometry from the question before rendering. Omit for a topology view.")
 });
 
 // The layered "stack" layout: storeys of a grid with one column per item, a row of
@@ -106,15 +125,38 @@ export const retry = z.strictObject({
 
 // Map the portable, editable scene to the indexed geometry the viewer draws.
 export function normalize(scene: Diagram) {
-  if ("layout" in scene) return normalizeStack(scene);
+  return "layout" in scene ? normalizeStack(scene) : normalizeHub(scene);
+}
+
+function normalizeHub(scene: z.infer<typeof hubDiagram>) {
   const indices = new Map(scene.nodes.map((item, index) => [item.id, index]));
   if (indices.size !== scene.nodes.length) throw new Error("Use distinct component IDs.");
   const nodes = scene.nodes.map(({ label, detail, icon }, index) => ({
     label, detail, icon: icon ?? (index === 0 ? "Orchestrator" : "Plan")
   }));
-  const { edges, steps } = linkSteps(scene.steps, indices, nodes.length);
-  return { title: scene.title, nodes, edges, steps: steps.map(({ text, active }) => ({ text, active })) };
+  const { edges, steps: linked } = linkSteps(scene.steps, indices, nodes.length);
+  const steps = linked.map(({ text, active }) => ({ text, active }));
+  if (!scene.presentation) return { title: scene.title, nodes, edges, steps };
+
+  const { view, layers, annotations = [] } = scene.presentation;
+  const order = layers.flat();
+  if (order.length !== nodes.length || new Set(order).size !== nodes.length || order.some(id => !indices.has(id))) {
+    throw new Error("List every component exactly once in the presentation layers.");
+  }
+  const annotationIds = annotations.map(annotation => annotation.node);
+  if (new Set(annotationIds).size !== annotationIds.length || annotationIds.some(id => !indices.has(id))) {
+    throw new Error("Give each presentation annotation a distinct, known component.");
+  }
+  return {
+    title: scene.title, nodes, edges, steps,
+    presentation: {
+      view,
+      layers: layers.map(layer => layer.map(id => indices.get(id)!)),
+      annotations: annotations.map(({ node, ...annotation }) => ({ node: indices.get(node)!, ...annotation }))
+    }
+  };
 }
+
 
 function linkSteps(list: { text: string; links: string[][] }[], indices: Map<string, number>, count: number) {
   const edges: number[][] = [];

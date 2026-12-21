@@ -4,7 +4,7 @@ This guide covers local development, host testing and release packaging for [Sch
 
 ## Run the MCP server locally
 
-Use Node.js 22.16 or newer, npm and Python 3.9+. Run these commands from the repository root.
+Use Node.js 22.16 or newer and npm. Run these commands from the repository root.
 
 ```sh
 npm ci
@@ -37,7 +37,7 @@ Pass the resulting scene to `render_diagram` after edits or retries. The Worker 
 
 ## Test the skill locally
 
-Run `npm run build`, then `python3 scripts/build.py`, to create the two offline installers and example diagrams. The skill's renderer needs only Node 18 or newer. If your chat client cannot execute the script, ask for the scene JSON and render it locally.
+Run `npm run package` to create the two offline installers and example diagrams. Each installer includes a bundled renderer that runs with Node 18 or newer. If your chat client cannot execute the script, ask for the scene JSON and render it locally.
 
 | Client | How to load Schematics |
 | --- | --- |
@@ -57,24 +57,28 @@ For a persistent Claude Code installation, run `/plugin marketplace add syedmuja
 ## Build the offline examples
 
 ```sh
-python3 scripts/build.py
+npm run package
 ```
 
-Open `dist/agents.html`, `dist/prefill.html`, `dist/kv-cache.html` or `dist/network.html`. Drag or focus the diagram and use the arrow keys to rotate. Press Home to reset the camera. Select a chip to inspect it. Use the timeline to revisit any handoff. Playback starts paused when reduced motion is enabled.
+Open `dist/agents.html`, `dist/prefill.html`, `dist/lora.html`, `dist/kv-cache.html` or `dist/network.html`. Drag or focus the diagram and use the arrow keys to rotate. Press Home to reset the camera. Select a chip to inspect it. Use the timeline to revisit any handoff. Playback starts paused when reduced motion is enabled.
 
 ## Design a trace
 
 Copy [the coding example](examples/agents.json) or [the inference example](examples/prefill.json). Give the central component the first slot. The others run clockwise from the left. A step contains a sentence and directed links. Group parallel operations together, use separate steps for sequential work and repeat an earlier link for a retry. See the [authoring instructions](skills/animate-system/SKILL.md) for limits and icons.
 
-For work that happens inside a stack of layers, such as a model's KV cache or a network stack, set `"layout": "stack"`. Copy [the KV cache example](examples/kv-cache.json) or [the TCP example](examples/network.json). Each layer is a storey with one cell per column, and steps recolour cells to show what was read, written, lost or freed. The server and the offline renderer share one schema in `server/scene.ts`.
-
 ```sh
-node skills/animate-system/scripts/render.mjs examples/agents.json --check
-node skills/animate-system/scripts/render.mjs examples/agents.json my-trace.html
+node --experimental-strip-types skills/animate-system/scripts/render.mjs examples/agents.json --check
+node --experimental-strip-types skills/animate-system/scripts/render.mjs examples/agents.json my-trace.html
 npm test
 ```
 
-`npm run build` generates `render.mjs` from `server/render.ts` and the schema, and copies Zod's license notice beside it as `zod-LICENSE.txt`, because the renderer bundles Zod. Commit both after changing the renderer, the schema or the Zod version. The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components, or 2–12 in a layered scene, and up to 40 steps. It draws directed workflows, not quantitative charts.
+The renderer refuses to overwrite files unless you pass `--force`. The HTML embeds all scene data, including component details. Review it before sharing. These examples are illustrative, with no live telemetry or benchmark measurements. The renderer handles 2–9 components, or up to 12 for stateful stacks, and up to 40 steps. It draws directed workflows, not quantitative charts.
+
+## Checks before merging
+
+The **Render and integration tests** job runs on pull requests to `main` and pushes to `main`. It runs type checks, MCP protocol tests and package tests. Chromium and WebKit fetch the widget and scene results from a local Worker, load the widget in a sandboxed MCP Apps host, and exercise playback, view switching, responsive layout and exports.
+
+Require this status check in the `main` branch rules to enforce it. Cloudflare deployment is a separate release step.
 
 ## Deploy to Cloudflare
 
@@ -82,10 +86,12 @@ Install dependencies with `npm ci` and run `npm test` before deploying. Run `npm
 
 ```sh
 curl --fail "$SCHEMATICS_URL/health"
-TEST_MCP_URL="$SCHEMATICS_URL/mcp" node --test tests/mcp.test.mjs
+TEST_MCP_URL="$SCHEMATICS_URL/mcp" node --experimental-strip-types --test tests/mcp.test.ts
 ```
 
 The HTTPS test initializes the server, reads the viewer resource and calls all three tools, including the retry case for a full-length step. Open a sample diagram in ChatGPT after making viewer changes and advance the timeline to check the embedded UI.
+
+For the hosted release, verify that the installed plugin points to the same public `/mcp` endpoint tested above. In fresh chats on iOS, Android, web, and desktop, confirm that the card loads and that you can advance the sequence and inspect a component inside the conversation. Check portrait and landscape on touch devices and resize the desktop card. Repeat the render in other supported MCP Apps clients before advertising support for them.
 
 ## Prepare a directory release
 
@@ -94,7 +100,7 @@ Build the plugin archive with the stable public HTTPS MCP URL for the release. T
 Before submitting, review [the privacy policy](PRIVACY.md) against the deployed configuration, publish the terms of service and record a walkthrough. Supply both URLs when building the release ZIP.
 
 ```sh
-python3 scripts/build.py --mcp-url "$SCHEMATICS_URL/mcp" --terms-url "$TERMS_URL" --demo-url "$DEMO_URL"
+npm run package -- --mcp-url "$SCHEMATICS_URL/mcp" --terms-url "$TERMS_URL" --demo-url "$DEMO_URL"
 ```
 
 Upload `dist/schematics-mcp.zip` as the initial draft in the [OpenAI developer portal](https://platform.openai.com/plugins). To verify the Worker hostname, run `npx wrangler secret put OPENAI_CHALLENGE` and enter the challenge value from the portal. The Worker serves it as plain text at `/.well-known/openai-apps-challenge`.
@@ -103,8 +109,6 @@ Check the scanned tools and run the [five positive and three negative review cas
 
 ## Renderer
 
-The scene uses a Three.js r180 orthographic camera, scene graph and matrix transforms with Canvas 2D drawing. The bundled Three.js subset retains its [MIT license](skills/animate-system/assets/three-LICENSE.txt). To regenerate it, export Vector3, Matrix4, Scene, Group and OrthographicCamera from three@0.180.0/build/three.core.min.js in a local entry module and bundle using esbuild 0.25.12 with `--bundle --minify --format=iife --global-name=THREE`.
+The views use the bundled Three.js r180 scene graph and orthographic cameras. The layered view renders meshes through WebGL2 or projects the same meshes onto Canvas where GPU rendering is unavailable. The topology and stateful stack views project their scenes onto Canvas. The build embeds the [Three.js license](skills/animate-system/assets/three-LICENSE.txt) in portable HTML.
 
-For optional browser tests, install the Python Playwright package and Chromium, build the examples, then run `python3 tests/browser_check.py` and `python3 tests/widget_check.py` after `npm run build`. Set `CHROMIUM_PATH` to use an existing Chromium executable.
-
-Without a browser, `node tests/canvas_check.mjs` runs the viewer in Node with a Skia canvas after `npm install --no-save @napi-rs/canvas`. It visits every step of every example at desktop and phone sizes in both themes, plays each example through, and fails on errors or hidden labels. Pass a directory to save PNGs. Its labels use estimated text widths, so confirm layout changes in a browser as well.
+For optional browser tests, run `npx playwright install chromium webkit` and `npm run test:browser`. The suite covers standalone playback, downloads, touch controls, narrow layouts and host resizing. Set `CHROMIUM_PATH` to use an existing Chromium executable.

@@ -1,0 +1,27 @@
+{
+  "title": "LoRA fine-tuning",
+  "nodes": [
+    {"id":"output","label":"Add outputs","detail":"The layer adds the scaled adapter correction to the frozen projection.","icon":"Orchestrator"},
+    {"id":"input","label":"Layer input","detail":"The same activation x enters both branches.","icon":"Queue"},
+    {"id":"base","label":"Base projection","detail":"The pretrained matrix W computes Wx. W remains frozen throughout fine-tuning.","icon":"Build"},
+    {"id":"adapter","label":"LoRA adapter","detail":"A maps x into rank r. B maps it back to the output width. Training learns both matrices.","icon":"Plan"},
+    {"id":"loss","label":"Training loss","detail":"The rest of the model computes a prediction. The loss compares it with the target.","icon":"Evaluate"},
+    {"id":"optimizer","label":"Optimizer","detail":"Backpropagation supplies gradients for A and B. The optimizer updates those matrices.","icon":"Test"}
+  ],
+  "steps": [
+    {"text":"Forward pass. At an illustrative width of 4,096 and rank 8, A reduces x to 8 values, B expands it to 4,096, and the result is added to Wx.","links":[["input","base"],["input","adapter"],["base","output"],["adapter","output"]]},
+    {"text":"Training update. Compute the loss and backpropagate. Update A and B while W stays frozen.","links":[["output","loss"],["loss","optimizer"],["optimizer","adapter"]]},
+    {"text":"Inference. The same forward path combines the frozen projection with the learned adapter.","links":[["input","base"],["input","adapter"],["base","output"],["adapter","output"]]}
+  ],
+  "presentation": {
+    "view": "layered",
+    "layers": [["input"],["base","adapter"],["output"],["loss","optimizer"]],
+    "annotations": [
+      {"node":"input","caption":"Input activation","matrices":[{"label":"x","rows":4096,"columns":1}]},
+      {"node":"base","caption":"Frozen · Wx","emphasis":"fixed","matrices":[{"label":"W","rows":4096,"columns":4096}]},
+      {"node":"adapter","caption":"Trainable · rank 8","emphasis":"adapted","matrices":[{"label":"A","rows":8,"columns":4096},{"label":"B","rows":4096,"columns":8}]},
+      {"node":"output","caption":"y = Wx + (α/r) B(Ax)"},
+      {"node":"optimizer","caption":"Update A and B"}
+    ]
+  }
+}
