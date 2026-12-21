@@ -4,7 +4,7 @@ This guide covers local development, host testing and release packaging for [Sch
 
 ## Run the MCP server locally
 
-Use Node.js 22.16 or newer and npm. Run these commands from the repository root.
+Use Node.js 22.19 or newer and npm. Run these commands from the repository root.
 
 ```sh
 npm ci
